@@ -485,7 +485,7 @@
           <div>
             <span class="text-xs font-bold uppercase tracking-wider text-amber-600">Combo Packs &amp; Wholesale Builder</span>
             <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Combo Orders &amp; Bulk Bundles (10% Off · Up to 5 Units)</h2>
-            <p class="text-xs text-slate-600 mt-0.5">Grab a Ready-Made Combo Pack or mix 2–5 items to get a flat 10% discount. Orders above 5 units get regular pricing.</p>
+            <p class="text-xs text-slate-600 mt-0.5">Grab a Ready-Made Combo Pack or mix products or order 5 or more total units to get 10% off.</p>
           </div>
           <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
             <i data-lucide="layers" class="w-5 h-5"></i>
@@ -607,14 +607,14 @@
             <div class="pt-2.5 mt-2 border-t border-slate-200 grid grid-cols-2 gap-3 text-xs">
               <div class="p-2.5 rounded-xl bg-white border border-emerald-200 flex items-center justify-between gap-2">
                 <div>
-                  <span class="text-[11px] text-slate-500 block">Bulk price (2–5 pcs):</span>
+                  <span class="text-[11px] text-slate-500 block">Bulk price (5+ pcs, 10% off):</span>
                   <p id="pdpWholesale5" class="font-extrabold text-emerald-700 text-sm"></p>
                 </div>
                 <button type="button" id="pdpAdd5Btn" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">+5 Pack</button>
               </div>
               <div class="p-2.5 rounded-xl bg-white border border-amber-200 flex items-center justify-between gap-2">
                 <div>
-                  <span class="text-[11px] text-slate-500 block">6+ pcs (regular price):</span>
+                  <span class="text-[11px] text-slate-500 block">10+ pcs (same 10% off):</span>
                   <p id="pdpWholesale10" class="font-extrabold text-amber-700 text-sm"></p>
                 </div>
                 <button type="button" id="pdpAdd10Btn" class="px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-900 text-[11px] font-bold transition">+10 Carton</button>
@@ -1637,7 +1637,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
         p.dealType = "mega";
       }
       p.wholesale5 = Math.round(p.price * 0.90);
-      p.wholesale10 = p.price;
+      p.wholesale10 = Math.round(p.price * 0.90);
     });
 
     function getCartQuantity() {
@@ -1656,7 +1656,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
         subtitle: "2L Chopper + Wireless Car Vac",
         ids: [1, 9],
         discountPct: 10,
-        badge: "10% COMBO OFF"
+        badge: "10% OFF ON 5+ ITEMS"
       },
       {
         id: "combo-tech",
@@ -1664,7 +1664,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
         subtitle: "ANC AirPods + Ring Light + 65W GaN",
         ids: [4, 13, 18],
         discountPct: 10,
-        badge: "10% COMBO OFF"
+        badge: "10% OFF ON 5+ ITEMS"
       },
       {
         id: "combo-solar",
@@ -1672,7 +1672,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
         subtitle: "Mini DC UPS + Solar Fan + Drill Kit",
         ids: [30, 28],
         discountPct: 10,
-        badge: "10% COMBO OFF"
+        badge: "10% OFF ON 5+ ITEMS"
       },
       {
         id: "combo-festive",
@@ -1680,19 +1680,19 @@ create policy "public place orders" on orders for insert with check (true);</pre
         subtitle: "3-Pc Lawn Suit + Khussa + Oud",
         ids: [101, 102, 11],
         discountPct: 10,
-        badge: "10% COMBO OFF"
+        badge: "10% OFF ON 5+ ITEMS"
       }
     ];
     let READY_COMBOS = DEFAULT_READY_COMBOS.map(c => ({ ...c }));
     try {
       const savedCombos = JSON.parse(localStorage.getItem("pakmart_ready_combos") || "null");
-      if (Array.isArray(savedCombos) && savedCombos.length > 0) READY_COMBOS = savedCombos.map(c => ({ ...c, discountPct: 10, badge: "10% COMBO OFF" }));
-    READY_COMBOS = READY_COMBOS.map(c => ({ ...c, discountPct: 10, badge: "10% COMBO OFF" }));
+      if (Array.isArray(savedCombos) && savedCombos.length > 0) READY_COMBOS = savedCombos.map(c => ({ ...c, discountPct: 10, badge: "10% OFF ON 5+ ITEMS" }));
+    READY_COMBOS = READY_COMBOS.map(c => ({ ...c, discountPct: 10, badge: "10% OFF ON 5+ ITEMS" }));
     } catch (e) {}
 
     const DEFAULT_HERO_DEALS = [
       { id: 901, tag: "MEGA 45% OFF", color: "bg-rose-600", sub: "3D Smart TV + 2x 3D Glasses · Free COD" },
-      { id: 30, tag: "BULK 10% OFF", color: "bg-emerald-600", sub: "2–5 pcs: 10% off · Loadshedding Saver" },
+      { id: 30, tag: "BULK 10% OFF", color: "bg-emerald-600", sub: "5+ pcs: 10% off · Loadshedding Saver" },
       { id: 101, tag: "COMBO 40% OFF", color: "bg-amber-500 text-slate-900", sub: "3-Pc Embroidered Lawn + Chiffon Dupatta" },
       { id: 4, tag: "FLASH 42% OFF", color: "bg-indigo-600", sub: "TWS Pro ANC AirPods · Wholesale 5+: PKR 1,638" }
     ];
