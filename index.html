@@ -996,7 +996,7 @@
           </div>
           <div>
             <h3 class="font-extrabold text-base sm:text-lg">PakMart Leader Console</h3>
-            <p id="adminHeaderSubtitle" class="text-[11px] text-slate-300">Enter Leader password to unlock full store control</p>
+            <p id="adminHeaderSubtitle" class="text-[11px] text-slate-300">Sign in with your authorised Supabase admin account</p>
           </div>
         </div>
         <div class="flex items-center gap-2">
@@ -1018,7 +1018,9 @@
             <p class="text-xs text-slate-500 mt-1">Unlock full control over products, categories, orders, and storefront settings.</p>
           </div>
           <div>
-            <label for="adminPasswordInput" class="block text-xs font-semibold text-slate-700 mb-1">Leader Password</label>
+            <label for="adminEmailInput" class="block text-xs font-semibold text-slate-700 mb-1">Admin email</label>
+            <input id="adminEmailInput" type="email" autocomplete="username" required placeholder="Authorised admin email" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none mb-3" />
+            <label for="adminPasswordInput" class="block text-xs font-semibold text-slate-700 mb-1">Admin password</label>
             <input id="adminPasswordInput" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" required placeholder="Enter password..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none" />
             <label class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer"><input type="checkbox" id="adminShowPwd" class="accent-emerald-600" /> Show password</label>
             <p id="adminLoginError" class="hidden text-xs font-semibold text-rose-600 mt-1.5">Incorrect password. Please try again.</p>
@@ -4091,23 +4093,30 @@ create policy "Public can place orders" on orders for insert to anon with check 
       initHero3D();
       init3DCardTilt();
 
-      document.getElementById("adminLoginForm").addEventListener("submit", e => {
+      document.getElementById("adminLoginForm").addEventListener("submit", async e => {
         e.preventDefault();
         const pwd = document.getElementById("adminPasswordInput").value.trim();
         const err = document.getElementById("adminLoginError");
-        if (pwd === "helicoppter") {
+        const email = document.getElementById("adminEmailInput").value.trim();
+        if (!state.supabaseClient) { err.textContent = "Database is not connected. Reload and try again."; err.classList.remove("hidden"); return; }
+        const { data, error } = await state.supabaseClient.auth.signInWithPassword({ email, password: pwd });
+        if (!error && data?.user?.app_metadata?.role === "admin") {
           state.adminUnlocked = true;
           err.classList.add("hidden");
           document.getElementById("adminPasswordInput").value = "";
           syncAdminLockUI();
           logHistory("Security", "Leader", "Admin Leader Console unlocked");
-          showToast("Welcome Leader! Full admin control unlocked.");
+          await loadSharedOrders();
+          showToast("Admin signed in. Shared orders loaded.");
         } else {
+          err.textContent = error ? "Sign-in failed. Check your credentials." : "This account is not authorised as PakMart admin.";
           err.classList.remove("hidden");
+          if (data?.session) await state.supabaseClient.auth.signOut();
         }
       });
 
-      document.getElementById("lockAdminBtn").addEventListener("click", () => {
+      document.getElementById("lockAdminBtn").addEventListener("click", async () => {
+        if (state.supabaseClient) await state.supabaseClient.auth.signOut();
         state.adminUnlocked = false;
         syncAdminLockUI();
         showToast("Admin console locked");
