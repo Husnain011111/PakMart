@@ -485,7 +485,7 @@
           <div>
             <span class="text-xs font-bold uppercase tracking-wider text-amber-600">Combo Packs &amp; Wholesale Builder</span>
             <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Combo Orders &amp; Bulk Bundles (10% Off · Up to 5 Units)</h2>
-            <p class="text-xs text-slate-600 mt-0.5">Grab a 1-click Ready-Made Combo Pack or mix 2+ items below to unlock Combo, Mega, and Wholesale discounts.</p>
+            <p class="text-xs text-slate-600 mt-0.5">Grab a Ready-Made Combo Pack or mix 2–5 items to get a flat 10% discount. Orders above 5 units get regular pricing.</p>
           </div>
           <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
             <i data-lucide="layers" class="w-5 h-5"></i>
@@ -1689,7 +1689,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
 
     const DEFAULT_HERO_DEALS = [
       { id: 901, tag: "MEGA 45% OFF", color: "bg-rose-600", sub: "3D Smart TV + 2x 3D Glasses · Free COD" },
-      { id: 30, tag: "WHOLESALE 35% OFF", color: "bg-emerald-600", sub: "5+ pcs: PKR 4,095/pc · Loadshedding Saver" },
+      { id: 30, tag: "BULK 10% OFF", color: "bg-emerald-600", sub: "2–5 pcs: 10% off · Loadshedding Saver" },
       { id: 101, tag: "COMBO 40% OFF", color: "bg-amber-500 text-slate-900", sub: "3-Pc Embroidered Lawn + Chiffon Dupatta" },
       { id: 4, tag: "FLASH 42% OFF", color: "bg-indigo-600", sub: "TWS Pro ANC AirPods · Wholesale 5+: PKR 1,638" }
     ];
@@ -2570,7 +2570,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
       renderCartAndWishlist();
       const p = PRODUCTS.find(x => x.id === id);
       if (p && !isBundle) {
-        const tierMsg = qty >= 10 ? " (Carton Wholesale!)" : (qty >= 5 ? " (Wholesale 5+!)" : "");
+        const tierMsg = qty >= 2 && qty <= 5 ? " (10% bulk discount)" : "";
         showToast(`Added ${qty}x "${p.name.slice(0, 24)}..."${tierMsg}`);
       }
     }
@@ -4723,9 +4723,9 @@ create policy "public place orders" on orders for insert with check (true);</pre
           if (window.renderHero3dDeal) window.renderHero3dDeal();
         } else if (t.dataset.admComboDisc !== undefined) {
           const idx = Number(t.dataset.admComboDisc);
-          const pct = Math.max(5, Math.min(80, Number(t.value) || 20));
-          READY_COMBOS[idx].discountPct = pct;
-          READY_COMBOS[idx].badge = `${pct}% COMBO OFF`;
+          const pct = 10;
+          READY_COMBOS[idx].discountPct = 10;
+          READY_COMBOS[idx].badge = "10% COMBO OFF";
           persistDeals();
           renderReadyCombos();
           showToast("Updated Combo Pack discount");
