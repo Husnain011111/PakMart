@@ -484,7 +484,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <div>
             <span class="text-xs font-bold uppercase tracking-wider text-amber-600">Combo Packs &amp; Wholesale Builder</span>
-            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Mega Combos &amp; Wholesale Bundles (Up to 32% Off)</h2>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Combo Orders &amp; Bulk Bundles (10% Off · Up to 5 Units)</h2>
             <p class="text-xs text-slate-600 mt-0.5">Grab a 1-click Ready-Made Combo Pack or mix 2+ items below to unlock Combo, Mega, and Wholesale discounts.</p>
           </div>
           <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
@@ -507,10 +507,7 @@
           </div>
           <div class="sm:col-span-3">
             <select id="bundleDiscountSelect" aria-label="Bundle discount" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-amber-50 text-amber-900 text-xs font-bold outline-none focus:border-amber-500">
-              <option value="12">12% Combo Off (2+ items)</option>
-              <option value="18">18% Super Combo (3+ items)</option>
-              <option value="25">25% Mega Wholesale (5+ units)</option>
-              <option value="32">32% Master Carton (10+ units)</option>
+              <option value="10" selected>10% Off (2–5 items)</option>
             </select>
           </div>
         </div>
@@ -610,14 +607,14 @@
             <div class="pt-2.5 mt-2 border-t border-slate-200 grid grid-cols-2 gap-3 text-xs">
               <div class="p-2.5 rounded-xl bg-white border border-emerald-200 flex items-center justify-between gap-2">
                 <div>
-                  <span class="text-[11px] text-slate-500 block">Wholesale (5+ pcs):</span>
+                  <span class="text-[11px] text-slate-500 block">Bulk price (2–5 pcs):</span>
                   <p id="pdpWholesale5" class="font-extrabold text-emerald-700 text-sm"></p>
                 </div>
                 <button type="button" id="pdpAdd5Btn" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">+5 Pack</button>
               </div>
               <div class="p-2.5 rounded-xl bg-white border border-amber-200 flex items-center justify-between gap-2">
                 <div>
-                  <span class="text-[11px] text-slate-500 block">Carton (10+ pcs):</span>
+                  <span class="text-[11px] text-slate-500 block">6+ pcs (regular price):</span>
                   <p id="pdpWholesale10" class="font-extrabold text-amber-700 text-sm"></p>
                 </div>
                 <button type="button" id="pdpAdd10Btn" class="px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-900 text-[11px] font-bold transition">+10 Carton</button>
@@ -1639,8 +1636,8 @@ create policy "public place orders" on orders for insert with check (true);</pre
         p.oldPrice = Math.max(p.oldPrice, Math.round(p.price * 1.30));
         p.dealType = "mega";
       }
-      p.wholesale5 = Math.round(p.price * 0.78);
-      p.wholesale10 = Math.round(p.price * 0.66);
+      p.wholesale5 = Math.round(p.price * 0.90);
+      p.wholesale10 = p.price;
     });
 
     function getUnitPrice(p, qty = 1, isBundle = false, bundleDiscPct = 12) {
@@ -1655,38 +1652,39 @@ create policy "public place orders" on orders for insert with check (true);</pre
         title: "Kitchen & Home Mega Combo",
         subtitle: "2L Chopper + Wireless Car Vac",
         ids: [1, 9],
-        discountPct: 32,
-        badge: "32% COMBO OFF"
+        discountPct: 10,
+        badge: "10% COMBO OFF"
       },
       {
         id: "combo-tech",
         title: "Creator & Audio 3-in-1 Pack",
         subtitle: "ANC AirPods + Ring Light + 65W GaN",
         ids: [4, 13, 18],
-        discountPct: 35,
-        badge: "35% MEGA COMBO"
+        discountPct: 10,
+        badge: "10% COMBO OFF"
       },
       {
         id: "combo-solar",
         title: "Loadshedding Solar & Backup",
         subtitle: "Mini DC UPS + Solar Fan + Drill Kit",
         ids: [30, 28],
-        discountPct: 30,
-        badge: "30% POWER SAVE"
+        discountPct: 10,
+        badge: "10% COMBO OFF"
       },
       {
         id: "combo-festive",
         title: "Eid & Festive Fashion Combo",
         subtitle: "3-Pc Lawn Suit + Khussa + Oud",
         ids: [101, 102, 11],
-        discountPct: 36,
-        badge: "36% FESTIVE OFF"
+        discountPct: 10,
+        badge: "10% COMBO OFF"
       }
     ];
     let READY_COMBOS = DEFAULT_READY_COMBOS.map(c => ({ ...c }));
     try {
       const savedCombos = JSON.parse(localStorage.getItem("pakmart_ready_combos") || "null");
-      if (Array.isArray(savedCombos) && savedCombos.length > 0) READY_COMBOS = savedCombos;
+      if (Array.isArray(savedCombos) && savedCombos.length > 0) READY_COMBOS = savedCombos.map(c => ({ ...c, discountPct: 10, badge: "10% COMBO OFF" }));
+    READY_COMBOS = READY_COMBOS.map(c => ({ ...c, discountPct: 10, badge: "10% COMBO OFF" }));
     } catch (e) {}
 
     const DEFAULT_HERO_DEALS = [
@@ -2069,7 +2067,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
       const renderProductCard = (p) => {
         const isWished = state.wishlist.includes(p.id);
         const discountPct = Math.round(((p.oldPrice - p.price) / p.oldPrice) * 100);
-        const w5 = p.wholesale5 || Math.round(p.price * 0.78);
+        const w5 = Math.round(p.price * 0.90);
         const priceBlock = `
             <div class="space-y-1">
               <div class="flex items-baseline gap-2">
@@ -2317,13 +2315,13 @@ create policy "public place orders" on orders for insert with check (true);</pre
       grid.innerHTML = READY_COMBOS.map(c => {
         const items = c.ids.map(id => PRODUCTS.find(p => p.id === id)).filter(Boolean);
         const raw = items.reduce((s, p) => s + p.price, 0);
-        const finalPrice = Math.round(raw * (1 - c.discountPct / 100));
+        const finalPrice = Math.round(raw * 0.90);
         const leadImg = items[0]?.img || "";
         return `
           <div class="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/70 to-white p-3.5 flex flex-col justify-between gap-3 hover:shadow-md transition">
             <div>
               <div class="flex items-center justify-between gap-2 mb-2">
-                <span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">${c.badge}</span>
+                <span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">10% COMBO OFF</span>
                 <span class="text-[11px] font-bold text-emerald-700">${items.length} Items</span>
               </div>
               <div class="flex items-center gap-2.5">
@@ -2357,7 +2355,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
       }
       const q = (document.getElementById("bundleSearchInput")?.value || "").trim().toLowerCase();
       const cat = catFilterSel?.value || "all";
-      const discPct = Number(document.getElementById("bundleDiscountSelect")?.value || 8);
+      const discPct = 10;
 
       const pool = PRODUCTS.filter(p => {
         const matchCat = cat === "all" || p.category === cat;
@@ -2477,7 +2475,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
 
       const discountPct = Math.round(((p.oldPrice - p.price) / p.oldPrice) * 100);
       const w5 = p.wholesale5 || Math.round(p.price * 0.78);
-      const w10 = p.wholesale10 || Math.round(p.price * 0.66);
+      const w10 = p.price;
       document.getElementById("pdpCategoryBadge").textContent = p.category;
       document.getElementById("pdpSegmentBadge").textContent = p.badge;
       document.getElementById("pdpTitle").textContent = p.name;
@@ -3024,7 +3022,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
       });
       document.getElementById("addBundleToCartBtn").addEventListener("click", () => {
         if (state.bundleIds.length < 2) return;
-        const discPct = Number(document.getElementById("bundleDiscountSelect")?.value || 12);
+        const discPct = 10;
         state.bundleIds.forEach(id => {
           const qty = state.bundleQty[id] || 1;
           addToCart(id, true, qty, discPct);
@@ -3718,8 +3716,8 @@ create policy "public place orders" on orders for insert with check (true);</pre
             </td>
             <td class="p-2.5"><input type="number" min="50" value="${p.price}" data-adm-deal-price="${p.id}" class="w-20 px-2 py-1 rounded-lg border border-slate-200 font-bold text-emerald-700" /></td>
             <td class="p-2.5"><input type="number" min="50" value="${p.oldPrice}" data-adm-deal-old="${p.id}" class="w-20 px-2 py-1 rounded-lg border border-slate-200 text-slate-600" /></td>
-            <td class="p-2.5"><input type="number" min="50" value="${p.wholesale5 || Math.round(p.price * 0.78)}" data-adm-deal-w5="${p.id}" class="w-20 px-2 py-1 rounded-lg border border-slate-200 font-semibold text-emerald-700" /></td>
-            <td class="p-2.5"><input type="number" min="50" value="${p.wholesale10 || Math.round(p.price * 0.66)}" data-adm-deal-w10="${p.id}" class="w-20 px-2 py-1 rounded-lg border border-slate-200 font-semibold text-amber-700" /></td>
+            <td class="p-2.5"><input type="number" min="50" value="${Math.round(p.price * 0.90)}" data-adm-deal-w5="${p.id}" class="w-20 px-2 py-1 rounded-lg border border-slate-200 font-semibold text-emerald-700" /></td>
+            <td class="p-2.5"><input type="number" min="50" value="${p.price}" data-adm-deal-w10="${p.id}" class="w-20 px-2 py-1 rounded-lg border border-slate-200 font-semibold text-amber-700" /></td>
           </tr>
         `;
         }).join("");
@@ -4847,8 +4845,8 @@ create policy "public place orders" on orders for insert with check (true);</pre
           if (target === "all" || p.dealType === target) {
             if (p.oldPrice <= p.price) p.oldPrice = Math.round(p.price * 1.4);
             p.price = Math.max(50, Math.round(p.oldPrice * (1 - pct / 100)));
-            p.wholesale5 = Math.max(50, Math.round(p.price * 0.78));
-            p.wholesale10 = Math.max(50, Math.round(p.price * 0.66));
+            p.wholesale5 = Math.max(50, Math.round(p.price * 0.90));
+            p.wholesale10 = p.price;
             p.badge = p.dealType === "mega" ? `MEGA ${pct}% OFF` : (p.dealType === "wholesale" ? `WHOLESALE -${pct}%` : `COMBO -${pct}%`);
             count++;
           }
