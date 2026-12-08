@@ -782,6 +782,11 @@
           <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] font-bold text-slate-300">PostEx</span>
           <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] font-bold text-slate-300">M&amp;P</span>
         </div>
+        <div class="space-y-2 text-xs text-slate-400 mb-3">
+  <p>WhatsApp: <button type="button" data-wa class="text-emerald-400 hover:text-white">Contact Support</button></p>
+  <p>Email: <a href="mailto:husnainhackers@gmail.com" class="hover:text-white">husnainhackers@gmail.com</a></p>
+  <p>Address: Kasur, Punjab, Pakistan</p>
+</div>
         <button type="button" data-open-modal="authModal" class="w-full px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">Create / Sign In Account</button>
       </div>
     </div>
@@ -2577,8 +2582,10 @@ create policy "public place orders" on orders for insert with check (true);</pre
     // STORE SETTINGS: edit these values before going live
     // =====================================================================
     const STORE_CONTACT = {
-      whatsapp: "923XXXXXXXXX",   // international format, digits only, e.g. 923001234567
-      email: ""                   // optional, e.g. support@yourstore.pk
+     const STORE_CONTACT = {
+  whatsapp: "923045472340",
+  email: "husnainhackers@gmail.com"
+};
     };
     const SUPABASE_CONFIG = { url: "", key: "" };   // optional: auto-connect without typing keys in the admin panel
     const PAYMENT_METHODS = {
@@ -4859,10 +4866,6 @@ create policy "public place orders" on orders for insert with check (true);</pre
       if (window.lucide) lucide.createIcons();
     });
   </script>
-  <p>WhatsApp: <a href="https://wa.me/923045472340" target="_blank">Contact Support</a></p>
-  <p>Email: <a href="mailto:husnainhackers@gmail.com">husnainhackers@gmail.com</a></p>
-  <p>Address: Kasur, Punjab, Pakistan</p>
-  <p>&copy; 2026 PakMart. All rights reserved.</p>
 </footer>
 </body>
 </html>
