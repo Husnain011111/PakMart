@@ -4463,6 +4463,11 @@ create policy "Public can place orders" on orders for insert to anon with check 
         const idx = e.target.dataset.admOrderIdx;
         if (idx === undefined) return;
         state.orders[Number(idx)].status = e.target.value;
+        const changedOrder = state.orders[Number(idx)];
+        if (state.supabaseClient && changedOrder.order_code) {
+          state.supabaseClient.from("orders").update({ status: e.target.value.toLowerCase() }).eq("order_code", changedOrder.order_code)
+            .then(({ error }) => { if (error) showToast("Status not saved: " + error.message, "error"); });
+        }
         logHistory("Order", "Leader", `Order ${state.orders[Number(idx)].order_code} status changed to ${e.target.value}`);
         showToast(`Order ${state.orders[Number(idx)].order_code} marked ${e.target.value}`);
       });
@@ -4476,6 +4481,11 @@ create policy "Public can place orders" on orders for insert to anon with check 
         }
         const btn = e.target.closest("[data-adm-del-order]");
         if (!btn) return;
+        const deletingOrder = state.orders[Number(btn.dataset.admDelOrder)];
+        if (state.supabaseClient && deletingOrder?.order_code) {
+          state.supabaseClient.from("orders").delete().eq("order_code", deletingOrder.order_code)
+            .then(({ error }) => { if (error) showToast("Database delete failed: " + error.message, "error"); });
+        }
         state.orders.splice(Number(btn.dataset.admDelOrder), 1);
         persist();
         renderAdminDashboard();
