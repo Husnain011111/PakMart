@@ -1644,9 +1644,8 @@ create policy "public place orders" on orders for insert with check (true);</pre
     });
 
     function getUnitPrice(p, qty = 1, isBundle = false, bundleDiscPct = 12) {
-      if (isBundle) return Math.round(p.price * (1 - bundleDiscPct / 100));
-      if (qty >= 10) return p.wholesale10 || Math.round(p.price * 0.66);
-      if (qty >= 5) return p.wholesale5 || Math.round(p.price * 0.78);
+      if (qty > 5) return p.price;
+      if (isBundle || (qty >= 2 && qty <= 5)) return Math.round(p.price * 0.90);
       return p.price;
     }
 
@@ -2186,13 +2185,13 @@ create policy "public place orders" on orders for insert with check (true);</pre
         cartContainer.innerHTML = state.cart.map(item => {
           const p = PRODUCTS.find(x => x.id === item.id);
           if (!p) return "";
-          const unitPrice = getUnitPrice(p, item.qty, Boolean(item.isBundle), item.bundleDiscPct || 12);
+          const unitPrice = getUnitPrice(p, item.qty, Boolean(item.isBundle), 10);
           return `
             <div class="flex gap-3 p-3 rounded-xl border border-slate-200 bg-white">
               <img src="${p.img}" alt="${p.name}" class="w-16 h-16 rounded-lg object-cover shrink-0 bg-slate-100" />
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-bold text-slate-900 truncate">${p.name}</p>
-                <p class="text-[11px] text-slate-500">${item.isBundle ? `Combo/Bundle (-${item.bundleDiscPct || 12}%)` : (item.qty >= 10 ? "Carton Wholesale (-34%)" : (item.qty >= 5 ? "Wholesale 5+ (-22%)" : p.category))}</p>
+                <p class="text-[11px] text-slate-500">${item.qty >= 2 && item.qty <= 5 ? "Bulk order (-10%)" : (item.isBundle ? "Combo order" : p.category)}</p>
                 <div class="flex items-center justify-between mt-2">
                   <span class="text-xs font-extrabold text-emerald-700">${fmtPKR(unitPrice * item.qty)}</span>
                   <div class="flex items-center gap-1.5">
@@ -3683,7 +3682,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
               <span class="font-extrabold text-emerald-700">Combo #${idx + 1}</span>
               <div class="flex items-center gap-1">
                 <span class="text-slate-500">Discount %:</span>
-                <input type="number" min="5" max="80" value="${c.discountPct}" data-adm-combo-disc="${idx}" class="w-14 px-2 py-1 rounded-lg border border-slate-200 font-bold text-rose-600" />
+                <input type="number" min="0" max="10" value="10" data-adm-combo-disc="${idx}" class="w-14 px-2 py-1 rounded-lg border border-slate-200 font-bold text-rose-600" />
               </div>
             </div>
             <input type="text" value="${c.title}" data-adm-combo-title="${idx}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold text-slate-900" />
@@ -4753,11 +4752,11 @@ create policy "public place orders" on orders for insert with check (true);</pre
         } else if (t.dataset.admDealDisc !== undefined) {
           const p = PRODUCTS.find(x => x.id === Number(t.dataset.admDealDisc));
           if (p) {
-            const pct = Math.max(0, Math.min(90, Number(t.value) || 0));
+            const pct = Math.max(0, Math.min(10, Number(t.value) || 0));
             if (p.oldPrice <= p.price) p.oldPrice = Math.round(p.price * 1.4);
             p.price = Math.max(50, Math.round(p.oldPrice * (1 - pct / 100)));
-            p.wholesale5 = Math.max(50, Math.round(p.price * 0.78));
-            p.wholesale10 = Math.max(50, Math.round(p.price * 0.66));
+            p.wholesale5 = Math.max(50, Math.round(p.price * 0.90));
+            p.wholesale10 = p.price;
             p.badge = p.dealType === "mega" ? `MEGA ${pct}% OFF` : (p.dealType === "wholesale" ? `WHOLESALE -${pct}%` : `COMBO -${pct}%`);
             persistProducts();
             renderAdminDashboard();
@@ -4793,7 +4792,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
         } else if (t.dataset.admDealW5 !== undefined) {
           const p = PRODUCTS.find(x => x.id === Number(t.dataset.admDealW5));
           if (p) {
-            p.wholesale5 = Math.max(50, Number(t.value) || p.wholesale5);
+            p.wholesale5 = Math.round(p.price * 0.90);
             persistProducts();
             renderProducts();
             showToast("Updated 5+ wholesale rate");
@@ -4801,7 +4800,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
         } else if (t.dataset.admDealW10 !== undefined) {
           const p = PRODUCTS.find(x => x.id === Number(t.dataset.admDealW10));
           if (p) {
-            p.wholesale10 = Math.max(50, Number(t.value) || p.wholesale10);
+            p.wholesale10 = p.price;
             persistProducts();
             renderProducts();
             showToast("Updated 10+ carton rate");
@@ -4842,7 +4841,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
 
       document.getElementById("adminApplyBulkDiscBtn")?.addEventListener("click", () => {
         const target = document.getElementById("adminBulkDiscTarget")?.value || "all";
-        const pct = Math.max(0, Math.min(85, Number(document.getElementById("adminBulkDiscPct")?.value || 0)));
+        const pct = Math.max(0, Math.min(10, Number(document.getElementById("adminBulkDiscPct")?.value || 0)));
         let count = 0;
         PRODUCTS.forEach(p => {
           if (target === "all" || p.dealType === target) {
