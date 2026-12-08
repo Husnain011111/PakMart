@@ -507,7 +507,7 @@
           </div>
           <div class="sm:col-span-3">
             <select id="bundleDiscountSelect" aria-label="Bundle discount" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-amber-50 text-amber-900 text-xs font-bold outline-none focus:border-amber-500">
-              <option value="10" selected>10% Off (2–5 items)</option>
+              <option value="10" selected>10% Off (5+ items)</option>
             </select>
           </div>
         </div>
@@ -1645,7 +1645,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
     }
     function getUnitPrice(p, qty = 1, isBundle = false, bundleDiscPct = 10) {
       const totalQty = getCartQuantity();
-      if (totalQty >= 2 && totalQty <= 5) return Math.round(p.price * 0.90);
+      if (totalQty >= 5) return Math.round(p.price * 0.90);
       return p.price;
     }
 
@@ -2192,7 +2192,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
               <img src="${p.img}" alt="${p.name}" class="w-16 h-16 rounded-lg object-cover shrink-0 bg-slate-100" />
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-bold text-slate-900 truncate">${p.name}</p>
-                <p class="text-[11px] text-slate-500">${getCartQuantity() >= 2 && getCartQuantity() <= 5 ? "Order discount (-10%)" : p.category}</p>
+                <p class="text-[11px] text-slate-500">${getCartQuantity() >= 5 ? "Bulk discount (-10%)" : p.category}</p>
                 <div class="flex items-center justify-between mt-2">
                   <span class="text-xs font-extrabold text-emerald-700">${fmtPKR(unitPrice * item.qty)}</span>
                   <div class="flex items-center gap-1.5">
@@ -2318,13 +2318,13 @@ create policy "public place orders" on orders for insert with check (true);</pre
       grid.innerHTML = READY_COMBOS.map(c => {
         const items = c.ids.map(id => PRODUCTS.find(p => p.id === id)).filter(Boolean);
         const raw = items.reduce((s, p) => s + p.price, 0);
-        const finalPrice = Math.round(raw * 0.90);
+        const finalPrice = raw;
         const leadImg = items[0]?.img || "";
         return `
           <div class="rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/70 to-white p-3.5 flex flex-col justify-between gap-3 hover:shadow-md transition">
             <div>
               <div class="flex items-center justify-between gap-2 mb-2">
-                <span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">10% COMBO OFF</span>
+                <span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">10% OFF ON 5+ ITEMS</span>
                 <span class="text-[11px] font-bold text-emerald-700">${items.length} Items</span>
               </div>
               <div class="flex items-center gap-2.5">
@@ -2396,10 +2396,10 @@ create policy "public place orders" on orders for insert with check (true);</pre
       const selected = PRODUCTS.filter(p => state.bundleIds.includes(p.id));
       const totalUnits = selected.reduce((s, p) => s + (state.bundleQty[p.id] || 1), 0);
       const rawTotal = selected.reduce((s, p) => s + p.price * (state.bundleQty[p.id] || 1), 0);
-      const discounted = selected.length >= 2 ? Math.round(rawTotal * (1 - discPct / 100)) : rawTotal;
+      const discounted = totalUnits >= 5 ? Math.round(rawTotal * 0.90) : rawTotal;
       const savings = rawTotal - discounted;
       document.getElementById("bundleCount").textContent = `${selected.length} product${selected.length === 1 ? "" : "s"} (${totalUnits} units)`;
-      document.getElementById("bundleSavings").textContent = `Save ${fmtPKR(savings)} (${selected.length >= 2 ? discPct : 0}%)`;
+      document.getElementById("bundleSavings").textContent = `Save ${fmtPKR(savings)} (${totalUnits >= 5 ? 10 : 0}%)`;
       document.getElementById("bundleTotal").textContent = fmtPKR(discounted);
       document.getElementById("addBundleToCartBtn").disabled = selected.length < 2;
     }
