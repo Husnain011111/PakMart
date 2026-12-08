@@ -1640,9 +1640,12 @@ create policy "public place orders" on orders for insert with check (true);</pre
       p.wholesale10 = p.price;
     });
 
-    function getUnitPrice(p, qty = 1, isBundle = false, bundleDiscPct = 12) {
-      if (qty > 5) return p.price;
-      if (isBundle || (qty >= 2 && qty <= 5)) return Math.round(p.price * 0.90);
+    function getCartQuantity() {
+      return state.cart.reduce((total, item) => total + (Number(item.qty) || 0), 0);
+    }
+    function getUnitPrice(p, qty = 1, isBundle = false, bundleDiscPct = 10) {
+      const totalQty = getCartQuantity();
+      if (totalQty >= 2 && totalQty <= 5) return Math.round(p.price * 0.90);
       return p.price;
     }
 
@@ -2189,7 +2192,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
               <img src="${p.img}" alt="${p.name}" class="w-16 h-16 rounded-lg object-cover shrink-0 bg-slate-100" />
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-bold text-slate-900 truncate">${p.name}</p>
-                <p class="text-[11px] text-slate-500">${item.qty >= 2 && item.qty <= 5 ? "Bulk order (-10%)" : (item.isBundle ? "Combo order" : p.category)}</p>
+                <p class="text-[11px] text-slate-500">${getCartQuantity() >= 2 && getCartQuantity() <= 5 ? "Order discount (-10%)" : p.category}</p>
                 <div class="flex items-center justify-between mt-2">
                   <span class="text-xs font-extrabold text-emerald-700">${fmtPKR(unitPrice * item.qty)}</span>
                   <div class="flex items-center gap-1.5">
