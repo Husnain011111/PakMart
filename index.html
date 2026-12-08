@@ -4176,9 +4176,11 @@ create policy "Public can place orders" on orders for insert to anon with check 
         io.observe(container);
       }
       let t = 0;
-      function animate() {
+      let lastFrameTime = 0;
+      function animate(now = 0) {
         requestAnimationFrame(animate);
-        if (!heroVisible || document.hidden) return;
+        if (!heroVisible || document.hidden || now - lastFrameTime < 33) return;
+        lastFrameTime = now;
         t += 0.02;
         if (!dragging) targetRotY += 0.006;
         group.rotation.y += (targetRotY + hoverX * 0.35 - group.rotation.y) * 0.08;
