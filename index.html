@@ -832,7 +832,7 @@
             <span id="cartDiscount" class="font-semibold">-PKR 0</span>
           </div>
           <div class="flex justify-between text-slate-600">
-            <span>Delivery (Free over PKR 5,000)</span>
+            <span>Delivery Charges</span>
             <span id="cartShipping" class="font-semibold text-slate-900">PKR 250</span>
           </div>
           <div class="flex justify-between text-sm font-extrabold text-slate-900 pt-1 border-t border-slate-200">
@@ -1108,6 +1108,10 @@
                   <label for="admProdPrice" class="block text-[11px] font-semibold text-slate-700 mb-1">Price (PKR)</label>
                   <input id="admProdPrice" required type="number" min="50" value="1999" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-emerald-500" />
                 </div>
+                <div>
+                  <label for="admProdDelivery" class="block text-[11px] font-semibold text-slate-700 mb-1">Delivery Charges (PKR)</label>
+                  <input id="admProdDelivery" type="number" min="0" value="250" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-emerald-500" />
+                </div>
                 <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition h-[34px]">+ Add Product</button>
               </div>
               <div class="grid sm:grid-cols-12 gap-3 items-center pt-2 border-t border-slate-200/80">
@@ -1136,6 +1140,7 @@
                     <th class="p-3 font-bold">Product Name</th>
                     <th class="p-3 font-bold">Category</th>
                     <th class="p-3 font-bold">Price (PKR)</th>
+                    <th class="p-3 font-bold">Delivery (PKR)</th>
                     <th class="p-3 font-bold text-right">Actions</th>
                   </tr>
                 </thead>
@@ -2622,7 +2627,11 @@ create policy "public place orders" on orders for insert with check (true);</pre
         else if (c.type === "flat") discount = Math.min(c.value, subtotal);
         else if (c.type === "freeship") freeShip = true;
       }
-      const shipping = subtotal === 0 ? 0 : ((subtotal >= 5000 || freeShip) ? 0 : 250);
+      const productShipping = state.cart.reduce((sum, item) => {
+        const product = PRODUCTS.find(x => x.id === item.id);
+        return sum + (product ? Math.max(0, Number(product.deliveryCharge ?? 250) || 0) : 0);
+      }, 0);
+      const shipping = subtotal === 0 || freeShip ? 0 : productShipping;
       return { coupon: c, discount, shipping, total: subtotal - discount + shipping };
     }
     function getCartSubtotal() {
@@ -3761,6 +3770,9 @@ create policy "public place orders" on orders for insert with check (true);</pre
             <td class="p-3">
               <input type="number" min="50" value="${p.price}" data-adm-price-id="${p.id}" class="w-24 px-2 py-1 rounded-lg border border-slate-200 font-bold text-emerald-700 text-xs" />
             </td>
+            <td class="p-3">
+              <input type="number" min="0" value="${Number(p.deliveryCharge ?? 250)}" data-adm-delivery-id="${p.id}" aria-label="Delivery charge for ${p.name}" class="w-24 px-2 py-1 rounded-lg border border-slate-200 font-bold text-indigo-700 text-xs" />
+            </td>
             <td class="p-3 text-right whitespace-nowrap space-x-1.5">
               <label class="cursor-pointer inline-block px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 font-semibold">
                 Image
@@ -4191,6 +4203,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
         const category = document.getElementById("admProdCat").value;
         const subcategory = document.getElementById("admProdSubcat").value;
         const price = Number(document.getElementById("admProdPrice").value) || 999;
+        const deliveryCharge = Math.max(0, Number(document.getElementById("admProdDelivery").value) || 0);
         const newProd = {
           id: Date.now(),
           name,
@@ -4198,6 +4211,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
           subcategory,
           segment: "new",
           price,
+          deliveryCharge,
           oldPrice: Math.round(price * 1.25),
           rating: 5.0,
           reviews: 1,
@@ -4246,11 +4260,22 @@ create policy "public place orders" on orders for insert with check (true);</pre
           reader.readAsDataURL(file);
           return;
         }
+        const deliveryPid = Number(e.target.dataset.admDeliveryId);
+        if (deliveryPid) {
+          const deliveryProduct = PRODUCTS.find(p => p.id === deliveryPid);
+          if (!deliveryProduct) return;
+          deliveryProduct.deliveryCharge = Math.max(0, Number(e.target.value) || 0);
+          persistProducts();
+          renderCartAndWishlist();
+          showToast(`Updated delivery charge for "${deliveryProduct.name.slice(0, 22)}..."`);
+          return;
+        }
         const pid = Number(e.target.dataset.admPriceId);
         if (!pid) return;
         const prod = PRODUCTS.find(p => p.id === pid);
         if (prod) {
           prod.price = Math.max(50, Number(e.target.value) || prod.price);
+          persistProducts();
           renderProducts();
           renderCartAndWishlist();
           showToast(`Updated price for "${prod.name.slice(0, 22)}..."`);
