@@ -32,7 +32,6 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js"></script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script defer src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -4236,7 +4235,36 @@ create policy "Public can place orders" on orders for insert to anon with check 
 
       // Wire Leader Admin Panel
       syncAdminLockUI();
-      initHero3D();
+      // Load the heavy 3D engine only on desktop, only when the hero is near view.
+      // Mobile keeps the lightweight static hero artwork and deal card.
+      function loadHero3DWhenUseful() {
+        const container = document.getElementById("hero3dContainer");
+        if (!container || window.matchMedia("(max-width: 767px)").matches ||
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        let started = false;
+        const load = () => {
+          if (started) return;
+          started = true;
+          const script = document.createElement("script");
+          script.src = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";
+          script.onload = () => initHero3D();
+          script.onerror = () => { container.style.pointerEvents = "none"; };
+          document.head.appendChild(script);
+        };
+        if ("IntersectionObserver" in window) {
+          const observer = new IntersectionObserver(entries => {
+            if (entries.some(entry => entry.isIntersecting)) {
+              observer.disconnect();
+              if ("requestIdleCallback" in window) requestIdleCallback(load, { timeout: 1800 });
+              else setTimeout(load, 250);
+            }
+          }, { rootMargin: "180px 0px", threshold: 0.01 });
+          observer.observe(container);
+        } else {
+          setTimeout(load, 1200);
+        }
+      }
+      loadHero3DWhenUseful();
       init3DCardTilt();
 
       document.getElementById("adminCreateAccountBtn").addEventListener("click", async () => {
