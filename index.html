@@ -1026,6 +1026,8 @@
             <p id="adminLoginError" class="hidden text-xs font-semibold text-rose-600 mt-1.5">Incorrect password. Please try again.</p>
           </div>
           <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition">Unlock Leader Mode</button>
+          <button type="button" id="adminCreateAccountBtn" class="w-full py-2.5 rounded-xl border border-emerald-600 text-emerald-700 hover:bg-emerald-50 text-sm font-bold transition">Create owner admin account</button>
+          <p class="text-[11px] text-slate-500 text-center">Owner account is restricted to husnainhackers@gmail.com. Email verification may be required.</p>
         </form>
       </div>
 
@@ -4109,6 +4111,39 @@ create policy "Public can place orders" on orders for insert to anon with check 
       syncAdminLockUI();
       initHero3D();
       init3DCardTilt();
+
+      document.getElementById("adminCreateAccountBtn").addEventListener("click", async () => {
+        const email = document.getElementById("adminEmailInput").value.trim().toLowerCase();
+        const password = document.getElementById("adminPasswordInput").value;
+        const err = document.getElementById("adminLoginError");
+        if (email !== "husnainhackers@gmail.com") {
+          err.textContent = "Owner signup is restricted to the configured PakMart owner email.";
+          err.classList.remove("hidden");
+          return;
+        }
+        if (password.length < 8) {
+          err.textContent = "Choose a password with at least 8 characters.";
+          err.classList.remove("hidden");
+          return;
+        }
+        if (!state.supabaseClient) {
+          err.textContent = "Database is not connected. Reload the website and try again.";
+          err.classList.remove("hidden");
+          return;
+        }
+        const { data, error } = await state.supabaseClient.auth.signUp({ email, password });
+        if (error) {
+          err.textContent = error.message;
+          err.classList.remove("hidden");
+          return;
+        }
+        err.textContent = data?.session
+          ? "Owner account created. You can now sign in."
+          : "Signup submitted. Check your email to verify the owner account, then sign in here.";
+        err.classList.remove("hidden");
+        err.classList.remove("text-rose-600");
+        err.classList.add("text-emerald-700");
+      });
 
       document.getElementById("adminLoginForm").addEventListener("submit", async e => {
         e.preventDefault();
