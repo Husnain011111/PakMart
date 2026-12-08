@@ -3624,6 +3624,23 @@ create policy "Public can place orders" on orders for insert to anon with check 
 
 
     // Admin Dashboard Logic (Leader Mode, Password: helicoppter)
+    async function loadSharedOrders() {
+      if (!state.supabaseClient) return false;
+      const { data, error } = await state.supabaseClient.from("orders").select("*").order("created_at", { ascending: false }).limit(500);
+      if (error) { showToast("Could not load shared orders: " + error.message, "error"); return false; }
+      const shared = (data || []).map(o => ({
+        ...o,
+        total_pkr: o.total_pkr ?? o.total ?? 0,
+        status: ({ pending: "Pending", packed: "Packed", dispatched: "Dispatched", delivered: "Delivered", cancelled: "Cancelled" })[String(o.status || "pending").toLowerCase()] || "Pending",
+        created_at: o.created_at ? new Date(o.created_at).toLocaleString() : ""
+      }));
+      const localOnly = state.orders.filter(o => !o.order_code || !shared.some(db => db.order_code === o.order_code));
+      state.orders = [...shared, ...localOnly];
+      persist();
+      renderAdminDashboard();
+      return true;
+    }
+
     function syncAdminLockUI() {
       const lockScreen = document.getElementById("adminLockScreen");
       const dash = document.getElementById("adminDashboardContent");
