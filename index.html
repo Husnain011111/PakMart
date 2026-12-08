@@ -1307,7 +1307,7 @@
                     <input id="sbUrlInput" required type="url" placeholder="https://xyzcompany.supabase.co" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:border-emerald-500 outline-none text-xs" />
                   </div>
                   <div>
-                    <label for="sbKeyInput" class="block text-xs font-semibold text-slate-700 mb-1">Supabase Anon Public Key</label>
+                    <label for="sbKeyInput" class="block text-xs font-semibold text-slate-700 mb-1">Supabase Publishable Key</label>
                     <input id="sbKeyInput" required type="text" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:border-emerald-500 outline-none text-xs" />
                   </div>
                 </div>
@@ -1333,8 +1333,13 @@ create table if not exists orders (
 );
 alter table products enable row level security;
 alter table orders enable row level security;
-create policy "public read products" on products for select using (true);
-create policy "public place orders" on orders for insert with check (true);</pre>
+revoke all on table products from anon, authenticated;
+grant select on table products to anon, authenticated;
+revoke all on table orders from anon, authenticated;
+grant insert on table orders to anon;
+create policy "Public can read products" on products for select to anon, authenticated using (true);
+create policy "Public can place orders" on orders for insert to anon with check (true);
+-- Never add public SELECT access to orders: it contains customer names, phone numbers and addresses.</pre>
                 <p class="mt-2 text-slate-500">Customers can place orders but cannot read them back. To skip entering keys by hand, fill in <code>SUPABASE_CONFIG</code> near the top of the page script.</p>
               </details>
             </div>
@@ -2590,7 +2595,7 @@ create policy "public place orders" on orders for insert with check (true);</pre
       whatsapp: "923015472340",
       email: "husnainhackers@gmail.com"
     };
-    const SUPABASE_CONFIG = { url: "", key: "" };   // optional: auto-connect without typing keys in the admin panel
+    const SUPABASE_CONFIG = { url: "https://vqvwfjjfesjovckudyrd.supabase.co", key: "sb_publishable_lux4k8nl192TgsgyJwleFA_DYG4LUvj" };   // public publishable key; RLS protects customer data
     const PAYMENT_METHODS = {
       cod:       { label: "Cash on Delivery", short: "COD" },
       jazzcash:  { label: "JazzCash", short: "JazzCash", rows: [["Account title", "PakMart"], ["JazzCash number", "03XX-XXXXXXX"]] },
