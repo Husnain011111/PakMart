@@ -4520,6 +4520,39 @@ create policy "Public can place orders" on orders for insert to anon with check 
       });
       renderAdminProductImageSelection();
 
+      async function uploadAdminProductImages(images) {
+        if (!state.supabaseClient || !state.adminUnlocked) {
+          showToast("Unlock Leader Mode and connect the database before uploading product images.", "error");
+          return null;
+        }
+        const { data: authData, error: authError } = await state.supabaseClient.auth.getUser();
+        if (authError || authData?.user?.app_metadata?.role !== "admin") {
+          showToast("Your admin session expired. Sign in again before uploading images.", "error");
+          return null;
+        }
+        const urls = [];
+        for (let i = 0; i < images.length; i++) {
+          const source = images[i];
+          if (!String(source).startsWith("data:")) { urls.push(source); continue; }
+          try {
+            const blob = await (await fetch(source)).blob();
+            const ext = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" })[blob.type];
+            if (!ext) throw new Error("Unsupported image format. Use JPG, PNG, WEBP, or GIF.");
+            if (blob.size > 8 * 1024 * 1024) throw new Error("Each product image must be smaller than 8 MB.");
+            const path = "products/" + Date.now() + "-" + i + "-" + Math.random().toString(36).slice(2) + "." + ext;
+            const { error } = await state.supabaseClient.storage.from("pakmart-product-images").upload(path, blob, { contentType: blob.type, upsert: false });
+            if (error) throw error;
+            const { data } = state.supabaseClient.storage.from("pakmart-product-images").getPublicUrl(path);
+            if (!data?.publicUrl) throw new Error("Could not create a public image URL.");
+            urls.push(data.publicUrl);
+          } catch (err) {
+            showToast("Image upload failed: " + (err?.message || String(err)), "error");
+            return null;
+          }
+        }
+        return urls;
+      }
+
       document.getElementById("adminAddProductForm").addEventListener("submit", async e => {
         e.preventDefault();
         const name = document.getElementById("admProdName").value.trim();
@@ -4527,6 +4560,8 @@ create policy "Public can place orders" on orders for insert to anon with check 
         const subcategory = document.getElementById("admProdSubcat").value;
         const price = Number(document.getElementById("admProdPrice").value) || 999;
         const deliveryCharge = Math.max(0, Number(document.getElementById("admProdDelivery").value) || 0);
+        const uploadedImages = await uploadAdminProductImages(admSelectedImgs);
+        if (!uploadedImages || !uploadedImages.length) return;
         const newProd = {
           id: Date.now(),
           name,
@@ -4538,8 +4573,8 @@ create policy "Public can place orders" on orders for insert to anon with check 
           oldPrice: Math.round(price * 1.25),
           rating: 5.0,
           reviews: 1,
-          img: admSelectedImgs[0] || IMG_TECH,
-          images: admSelectedImgs.slice(),
+          img: uploadedImages[0],
+          images: uploadedImages,
           badge: "Leader Pick",
           desc: subcategory ? `Added in ${category} (${subcategory}).` : "Added by PakMart Leader."
         };
