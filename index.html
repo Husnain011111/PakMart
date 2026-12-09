@@ -4660,12 +4660,13 @@ create policy "Public can place orders" on orders for insert to anon with check 
         if (!delBtn) return;
         const id = Number(delBtn.dataset.admDel);
         const idx = PRODUCTS.findIndex(p => p.id === id);
-        if (idx !== -1) PRODUCTS.splice(idx, 1);
-        await saveSharedCatalog();
+        if (idx === -1) return;
+        const removed = PRODUCTS.splice(idx, 1)[0];
+        if (!(await saveSharedCatalog())) { PRODUCTS.splice(idx, 0, removed); renderProducts(); renderAdminDashboard(); return; }
         renderCategoriesGrid();
         renderProducts();
         renderAdminDashboard();
-        showToast("Product removed");
+        showToast("Product removed and synced to all devices.");
       });
 
       document.getElementById("adminAddCategoryForm").addEventListener("submit", async e => {
@@ -4674,15 +4675,17 @@ create policy "Public can place orders" on orders for insert to anon with check 
         if (!name) return;
         const rawSubs = document.getElementById("admNewSubcats").value;
         const subcategories = rawSubs.split(",").map(s => s.trim()).filter(Boolean);
-        CATEGORIES.push({ name, icon: "tag", group: "new", color: "bg-emerald-50 text-emerald-700", subcategories });
-        await saveSharedCatalog();
+        if (CATEGORIES.some(cat => cat.name.toLowerCase() === name.toLowerCase())) { showToast("That category already exists.", "error"); return; }
+        const newCategory = { name, icon: "tag", group: "new", color: "bg-emerald-50 text-emerald-700", subcategories };
+        CATEGORIES.push(newCategory);
+        if (!(await saveSharedCatalog())) { CATEGORIES.pop(); renderCategoriesGrid(); renderAdminDashboard(); return; }
         document.getElementById("admNewCatName").value = "";
         document.getElementById("admNewSubcats").value = "";
         renderCategoriesGrid();
         renderAdminDashboard();
         syncAdminSubcatDropdown();
         logHistory("Catalog", "Leader", `Added category "${name}" (${subcategories.length} subcategories)`);
-        showToast(`Category "${name}" added!`);
+        showToast(`Category "${name}" synced to all devices.`);
       });
 
       // Bundle Maker Search, Filter, Discount & Qty Steppers
@@ -4786,24 +4789,24 @@ create policy "Public can place orders" on orders for insert to anon with check 
           const sIdx = Number(delSubBtn.dataset.subIdx);
           if (!CATEGORIES[idx]?.subcategories) return;
           const removedSub = CATEGORIES[idx].subcategories.splice(sIdx, 1);
-          await saveSharedCatalog();
+          if (!(await saveSharedCatalog())) { CATEGORIES[idx].subcategories.splice(sIdx, 0, ...removedSub); renderAdminDashboard(); return; }
           renderCategoriesGrid();
           renderProducts();
           renderAdminDashboard();
           syncAdminSubcatDropdown();
-          if (removedSub[0]) showToast(`Removed subcategory "${removedSub[0]}"`);
+          if (removedSub[0]) showToast(`Removed subcategory "${removedSub[0]}" and synced.`);
           return;
         }
         const btn = e.target.closest("[data-adm-del-cat]");
         if (!btn) return;
         const idx = Number(btn.dataset.admDelCat);
         const removed = CATEGORIES.splice(idx, 1);
-        await saveSharedCatalog();
+        if (!(await saveSharedCatalog())) { CATEGORIES.splice(idx, 0, ...removed); renderAdminDashboard(); return; }
         renderCategoriesGrid();
         renderBundleBuilder();
         renderAdminDashboard();
         syncAdminSubcatDropdown();
-        if (removed[0]) showToast(`Removed category "${removed[0].name}"`);
+        if (removed[0]) showToast(`Removed category "${removed[0].name}" and synced.`);
       });
 
       document.getElementById("adminOrdersTbody").addEventListener("change", e => {
