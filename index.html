@@ -1360,6 +1360,7 @@
                 <button type="button" id="adminAddHeroDealBtn" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 text-xs font-extrabold transition">+ Add 3D Hero Deal</button>
               </div>
               <div id="adminHeroDealsList" class="space-y-2.5"></div>
+              <div class="flex flex-wrap items-center gap-2"><button type="button" id="saveSharedDealsBtn" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-extrabold hover:bg-slate-700">Save &amp; Sync Deals to All Devices</button><span id="sharedDealsStatus" class="text-xs text-slate-500">Changes are saved on this device until synced.</span></div>
             </div>
 
             <!-- Ready-Made Combo Packs Editor -->
@@ -1846,6 +1847,50 @@ create policy "Public can place orders" on orders for insert to anon with check 
         localStorage.setItem("pakmart_hero_deals", JSON.stringify(HERO_DEALS));
         localStorage.setItem("pakmart_ready_combos", JSON.stringify(READY_COMBOS));
       } catch (e) {}
+    }
+
+    async function loadSharedDeals() {
+      if (!state.supabaseClient) return false;
+      const { data, error } = await state.supabaseClient.from("storefront_deals")
+        .select("hero_deals, ready_combos").eq("id", "main").maybeSingle();
+      if (error) { console.warn("Shared deals could not be loaded:", error.message); return false; }
+      if (!data) return false;
+      if (Array.isArray(data.hero_deals) && data.hero_deals.length) HERO_DEALS = data.hero_deals;
+      if (Array.isArray(data.ready_combos)) READY_COMBOS = data.ready_combos.map(c => ({ ...c, discountPct: 10, badge: "10% OFF ON 5+ ITEMS" }));
+      persistDeals();
+      if (window.renderHero3dDeal) window.renderHero3dDeal();
+      if (typeof renderReadyCombos === "function") renderReadyCombos();
+      if (state.adminUnlocked) renderAdminDashboard();
+      return true;
+    }
+
+    async function saveSharedDeals() {
+      if (!state.supabaseClient) { showToast("Supabase is not connected.", "error"); return false; }
+      const { data: authData, error: authError } = await state.supabaseClient.auth.getUser();
+      if (authError || authData?.user?.app_metadata?.role !== "admin") {
+        showToast("Sign in with the owner admin account before syncing.", "error");
+        return false;
+      }
+      const status = document.getElementById("sharedDealsStatus");
+      const btn = document.getElementById("saveSharedDealsBtn");
+      if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+      if (status) status.textContent = "Saving shared settings...";
+      const { error } = await state.supabaseClient.from("storefront_deals").upsert({
+        id: "main",
+        hero_deals: HERO_DEALS,
+        ready_combos: READY_COMBOS,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "id" });
+      if (btn) { btn.disabled = false; btn.textContent = "Save & Sync Deals to All Devices"; }
+      if (error) {
+        if (status) status.textContent = "Sync failed: " + error.message;
+        showToast("Could not sync deals: " + error.message, "error");
+        return false;
+      }
+      persistDeals();
+      if (status) status.textContent = "Synced successfully. All devices will show these deals.";
+      showToast("Deals and combo packs synced to all devices.");
+      return true;
     }
 
     // App State
@@ -2420,6 +2465,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
         if (error) throw error;
         state.supabaseClient = client;
         updateSupabaseBadge(true);
+        await loadSharedDeals();
         if (Array.isArray(data) && data.length > 0) {
           data.forEach(row => {
             if (!PRODUCTS.some(p => p.name === row.name)) {
@@ -4316,7 +4362,8 @@ create policy "Public can place orders" on orders for insert to anon with check 
           syncAdminLockUI();
           logHistory("Security", "Leader", "Admin Leader Console unlocked");
           await loadSharedOrders();
-          showToast("Admin signed in. Shared orders loaded.");
+          await loadSharedDeals();
+          showToast("Admin signed in. Shared orders and deals loaded.");
         } else {
           err.textContent = error ? "Sign-in failed. Check your credentials." : "This account is not authorised as PakMart admin.";
           err.classList.remove("hidden");
@@ -5066,6 +5113,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
           }
         }
       });
+      document.getElementById("saveSharedDealsBtn")?.addEventListener("click", saveSharedDeals);
       document.getElementById("adminTabDeals")?.addEventListener("click", e => {
         const delBtn = e.target.closest("[data-adm-hd-del]");
         if (delBtn) {
