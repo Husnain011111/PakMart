@@ -4284,7 +4284,12 @@ create policy "Public can place orders" on orders for insert to anon with check 
           return;
         }
         if (!state.supabaseClient) {
-          err.textContent = "Database is not connected. Reload the website and try again.";
+          err.textContent = "Reconnecting to PakMart database...";
+          err.classList.remove("hidden");
+          await connectSupabase(SUPABASE_CONFIG.url, SUPABASE_CONFIG.key, true);
+        }
+        if (!state.supabaseClient) {
+          err.textContent = "Database connection failed. Please refresh once and try again.";
           err.classList.remove("hidden");
           return;
         }
@@ -4307,7 +4312,16 @@ create policy "Public can place orders" on orders for insert to anon with check 
         const pwd = document.getElementById("adminPasswordInput").value.trim();
         const err = document.getElementById("adminLoginError");
         const email = document.getElementById("adminEmailInput").value.trim();
-        if (!state.supabaseClient) { err.textContent = "Database is not connected. Reload and try again."; err.classList.remove("hidden"); return; }
+        if (!state.supabaseClient) {
+          err.textContent = "Reconnecting to PakMart database...";
+          err.classList.remove("hidden");
+          await connectSupabase(SUPABASE_CONFIG.url, SUPABASE_CONFIG.key, true);
+        }
+        if (!state.supabaseClient) {
+          err.textContent = "Database connection failed. Please refresh once and try again.";
+          err.classList.remove("hidden");
+          return;
+        }
         const { data, error } = await state.supabaseClient.auth.signInWithPassword({ email, password: pwd });
         if (!error && data?.user?.app_metadata?.role === "admin") {
           state.adminUnlocked = true;
