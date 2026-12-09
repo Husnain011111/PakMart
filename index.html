@@ -3803,7 +3803,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
       if (heroDealsBox) {
         heroDealsBox.innerHTML = HERO_DEALS.map((d, idx) => `
           <div class="grid sm:grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-white border border-amber-200 text-xs">
-            <div class="sm:col-span-4">
+            <div class="sm:col-span-3">
               <select data-adm-hd-prod="${idx}" aria-label="Hero deal product" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 font-semibold text-slate-800">
                 ${PRODUCTS.map(p => `<option value="${p.id}" ${p.id === d.id ? "selected" : ""}>${p.name.slice(0, 36)}</option>`).join("")}
               </select>
@@ -3821,6 +3821,10 @@ create policy "Public can place orders" on orders for insert to anon with check 
                 <option value="bg-amber-500 text-slate-900" ${d.color.includes("amber") ? "selected" : ""}>Amber Gold</option>
                 <option value="bg-indigo-600" ${d.color.includes("indigo") ? "selected" : ""}>Indigo</option>
               </select>
+            </div>
+            <div class="sm:col-span-1">
+              <input type="number" min="0" max="90" step="1" value="${Number.isFinite(Number(d.discountPct)) ? Number(d.discountPct) : (PRODUCTS.find(p => p.id === d.id)?.oldPrice > 0 ? Math.max(0, Math.round((1 - PRODUCTS.find(p => p.id === d.id).price / PRODUCTS.find(p => p.id === d.id).oldPrice) * 100)) : 0)}" data-adm-hd-disc="${idx}" aria-label="Mega deal discount percent" title="Discount percent" class="w-full px-2 py-1.5 rounded-lg border border-rose-200 bg-rose-50 font-extrabold text-rose-600" />
+              <span class="text-[9px] text-slate-500">Discount %</span>
             </div>
             <div class="sm:col-span-1 text-right">
               <button type="button" data-adm-hd-del="${idx}" class="px-2 py-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 font-bold">Del</button>
@@ -5035,19 +5039,51 @@ create policy "Public can place orders" on orders for insert to anon with check 
       document.getElementById("adminAddHeroDealBtn")?.addEventListener("click", () => {
         const first = PRODUCTS[0];
         if (!first) return;
-        HERO_DEALS.push({ id: first.id, tag: "MEGA 40% OFF", color: "bg-rose-600", sub: "Limited Time Pakistan Deal · COD Ready" });
+        HERO_DEALS.push({ id: first.id, tag: "MEGA DEAL", discountPct: 0, color: "bg-rose-600", sub: "Limited Time Pakistan Deal · COD Ready" });
         persistDeals();
         renderAdminDashboard();
         if (window.renderHero3dDeal) window.renderHero3dDeal();
         showToast("Added new 3D Hero Deal!");
       });
-      document.getElementById("adminTabDeals")?.addEventListener("change", e => {
+      document.getElementById("adminTabDeals")?.addEventListener("change", async e => {
         const t = e.target;
         if (t.dataset.admHdProd !== undefined) {
-          HERO_DEALS[Number(t.dataset.admHdProd)].id = Number(t.value);
+          const idx = Number(t.dataset.admHdProd);
+          HERO_DEALS[idx].id = Number(t.value);
+          const selectedProduct = PRODUCTS.find(p => p.id === Number(t.value));
+          if (selectedProduct) {
+            HERO_DEALS[idx].discountPct = selectedProduct.oldPrice > 0 ? Math.max(0, Math.round((1 - selectedProduct.price / selectedProduct.oldPrice) * 100)) : 0;
+          }
           persistDeals();
+          renderAdminDashboard();
           if (window.renderHero3dDeal) window.renderHero3dDeal();
-          showToast("Updated Hero 3D Deal product");
+          await saveSharedDeals();
+          showToast("Hero deal product synced.");
+        } else if (t.dataset.admHdDisc !== undefined) {
+          const idx = Number(t.dataset.admHdDisc);
+          const deal = HERO_DEALS[idx];
+          const product = deal && PRODUCTS.find(p => p.id === Number(deal.id));
+          if (!deal || !product) return;
+          const pct = Math.max(0, Math.min(90, Math.round(Number(t.value) || 0)));
+          const basePrice = Math.max(Number(product.oldPrice) || 0, Number(product.price) || 0);
+          if (basePrice < 50) { showToast("Set a valid product price first.", "error"); return; }
+          product.oldPrice = basePrice;
+          product.price = Math.max(1, Math.round(basePrice * (1 - pct / 100)));
+          product.dealType = "mega";
+          product.badge = pct > 0 ? `MEGA ${pct}% OFF` : "MEGA DEAL";
+          deal.discountPct = pct;
+          deal.tag = pct > 0 ? `MEGA ${pct}% OFF` : "MEGA DEAL";
+          persistDeals();
+          renderAdminDashboard();
+          renderProducts();
+          if (window.renderHero3dDeal) window.renderHero3dDeal();
+          const catalogSynced = await saveSharedCatalog();
+          const dealsSynced = catalogSynced ? await saveSharedDeals() : false;
+          if (!catalogSynced || !dealsSynced) {
+            showToast("Discount changed locally, but cloud sync failed. Check the Admin sync status and retry.", "error");
+            return;
+          }
+          showToast(`Mega Deal discount set to ${pct}% and synced everywhere.`);
         } else if (t.dataset.admHdTag !== undefined) {
           HERO_DEALS[Number(t.dataset.admHdTag)].tag = t.value.trim() || "MEGA DEAL";
           persistDeals();
