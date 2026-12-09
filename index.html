@@ -1814,16 +1814,17 @@ create policy "Public can place orders" on orders for insert to anon with check 
       const btn = document.getElementById("saveSharedDealsBtn");
       if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
       if (status) status.textContent = "Saving shared settings...";
-      const { error } = await state.supabaseClient.from("storefront_deals").upsert({
+      const { data: savedDeals, error } = await state.supabaseClient.from("storefront_deals").upsert({
         id: "main",
         hero_deals: HERO_DEALS,
         ready_combos: READY_COMBOS,
         updated_at: new Date().toISOString()
-      }, { onConflict: "id" });
+      }, { onConflict: "id" }).select("id,updated_at").single();
       if (btn) { btn.disabled = false; btn.textContent = "Save & Sync Deals to All Devices"; }
-      if (error) {
-        if (status) status.textContent = "Sync failed: " + error.message;
-        showToast("Could not sync deals: " + error.message, "error");
+      if (error || !savedDeals?.id) {
+        const syncError = error?.message || "Database did not confirm the update.";
+        if (status) status.textContent = "Sync failed: " + syncError;
+        showToast("Could not sync deals: " + syncError, "error");
         return false;
       }
       persistDeals();
@@ -2386,13 +2387,15 @@ create policy "Public can place orders" on orders for insert to anon with check 
     async function loadSharedCatalog(showMessage = false) {
       if (!state.supabaseClient) return false;
       const { data, error } = await state.supabaseClient
-        .from("storefront_catalog").select("products,categories").eq("id", "main").maybeSingle();
+        .from("storefront_catalog").select("products,categories,updated_at").eq("id", "main").maybeSingle();
       if (error) {
         if (showMessage) showToast("Could not load shared catalogue: " + error.message, "error");
-        return false;
+        return false; // Never replace the visible catalogue after a failed read.
       }
-      PRODUCTS.splice(0, PRODUCTS.length, ...((Array.isArray(data?.products) ? data.products : [])));
-      CATEGORIES.splice(0, CATEGORIES.length, ...((Array.isArray(data?.categories) ? data.categories : [])));
+      const cloudProducts = Array.isArray(data?.products) ? data.products : [];
+      const cloudCategories = Array.isArray(data?.categories) ? data.categories : [];
+      PRODUCTS.splice(0, PRODUCTS.length, ...cloudProducts);
+      CATEGORIES.splice(0, CATEGORIES.length, ...cloudCategories);
       try { localStorage.removeItem("pakmart_custom_products"); } catch (e) {}
       renderCategoriesGrid();
       renderProducts();
@@ -2400,30 +2403,36 @@ create policy "Public can place orders" on orders for insert to anon with check 
       if (typeof renderBundleBuilder === "function") renderBundleBuilder();
       if (typeof renderReadyCombos === "function") renderReadyCombos();
       if (window.renderHero3dDeal) window.renderHero3dDeal();
+      const status = document.getElementById("sharedCatalogStatus");
+      if (status) status.textContent = "Cloud catalogue loaded" + (data?.updated_at ? " · " + new Date(data.updated_at).toLocaleString() : "");
       if (showMessage) showToast("Shared products and categories loaded from database.");
       return true;
     }
 
     async function saveSharedCatalog() {
-      if (!state.supabaseClient || !state.adminUnlocked) return false;
-      const { data: authData, error: authError } = await state.supabaseClient.auth.getUser();
-      if (authError || authData?.user?.app_metadata?.role !== "admin") {
-        showToast("Sign in with the owner admin account to sync products and categories.", "error");
+      if (!state.supabaseClient || !state.adminUnlocked) {
+        showToast("Connect to the database and unlock Leader Mode before saving catalogue changes.", "error");
         return false;
       }
-      const { error } = await state.supabaseClient.from("storefront_catalog").upsert({
+      const { data: authData, error: authError } = await state.supabaseClient.auth.getUser();
+      if (authError || authData?.user?.app_metadata?.role !== "admin") {
+        showToast("Your admin session is missing or expired. Sign in again to sync the catalogue.", "error");
+        return false;
+      }
+      const { data, error } = await state.supabaseClient.from("storefront_catalog").upsert({
         id: "main",
         products: PRODUCTS,
         categories: CATEGORIES,
         updated_at: new Date().toISOString()
-      }, { onConflict: "id" });
-      if (error) {
-        showToast("Catalogue sync failed: " + error.message, "error");
+      }, { onConflict: "id" }).select("id,updated_at").single();
+      if (error || !data?.id) {
+        const message = error?.message || "Database did not confirm the catalogue update.";
+        showToast("Catalogue sync failed: " + message, "error");
         return false;
       }
       try { localStorage.removeItem("pakmart_custom_products"); } catch (e) {}
       const status = document.getElementById("sharedCatalogStatus");
-      if (status) status.textContent = "Synced. All devices now use this catalogue.";
+      if (status) status.textContent = "Synced to all devices · " + new Date(data.updated_at || Date.now()).toLocaleTimeString();
       return true;
     }
 
@@ -2464,26 +2473,36 @@ create policy "Public can place orders" on orders for insert to anon with check 
     document.addEventListener("visibilitychange", refreshSharedCatalogOnReturn);
     window.addEventListener("focus", refreshSharedCatalogOnReturn);
 
+    let pakmartRealtimeChannel = null;
     async function connectSupabase(url, key, silent = false) {
       if (!url || !key || !(await ensureSupabaseLibrary())) {
+        state.supabaseClient = null;
         updateSupabaseBadge(false);
         if (!silent) showToast("Supabase library could not load. Check your connection or browser extensions.", "error");
         return false;
       }
       try {
-        const client = window.supabase.createClient(url, key);
+        const client = window.supabase.createClient(url, key, {
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+        });
+        const { data: probe, error: probeError } = await client.from("storefront_catalog").select("id").eq("id", "main").maybeSingle();
+        if (probeError) throw probeError;
         state.supabaseClient = client;
-        const { error } = await client.from("storefront_catalog").select("id").eq("id", "main").maybeSingle();
-        if (error) throw error;
         updateSupabaseBadge(true);
-        await loadSharedCatalog(false);
-        await loadSharedDeals();
-        if (!silent) showToast("Connected to Supabase. Shared catalogue is active.");
+        const catalogLoaded = await loadSharedCatalog(false);
+        const dealsLoaded = await loadSharedDeals();
+        if (!catalogLoaded || !dealsLoaded) throw new Error("The database responded, but one or more shared store settings could not be loaded.");
+        if (pakmartRealtimeChannel) { try { await client.removeChannel(pakmartRealtimeChannel); } catch (e) {} }
+        pakmartRealtimeChannel = client.channel("pakmart-storefront-sync")
+          .on("postgres_changes", { event: "*", schema: "public", table: "storefront_catalog" }, () => loadSharedCatalog(false))
+          .on("postgres_changes", { event: "*", schema: "public", table: "storefront_deals" }, () => loadSharedDeals())
+          .subscribe();
+        if (!silent) showToast("Connected to Supabase. Shared catalogue and live updates are active.");
         return true;
       } catch (err) {
         state.supabaseClient = null;
         updateSupabaseBadge(false);
-        if (!silent) showToast("Supabase catalogue connection failed: " + err.message, "error");
+        if (!silent) showToast("Supabase connection failed: " + (err?.message || String(err)), "error");
         return false;
       }
     }
