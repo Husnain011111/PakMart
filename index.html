@@ -1250,11 +1250,12 @@
                 </div>
                 <div class="sm:col-span-4">
                   <label for="admProdImgFile" class="cursor-pointer w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
-                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                    <span>Upload Product Image</span>
-                    <input id="admProdImgFile" type="file" accept="image/*" class="hidden" />
+                    <i data-lucide="images" class="w-3.5 h-3.5"></i>
+                    <span>Upload Multiple Product Images</span>
+                    <input id="admProdImgFile" type="file" accept="image/*" multiple class="hidden" />
                   </label>
-                  <p id="admProdImgStatus" class="text-[10px] text-slate-500 mt-1 truncate">Default studio image selected</p>
+                  <p id="admProdImgStatus" class="text-[10px] text-slate-500 mt-1">1 default image selected</p>
+                  <div id="admProdImgThumbs" class="flex flex-wrap gap-2 mt-2"></div>
                 </div>
                 <div class="sm:col-span-6">
                   <label for="admProdImgUrl" class="block text-[11px] font-semibold text-slate-600 mb-1">Or Paste Image URL</label>
@@ -4430,7 +4431,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
         showToast("Subscribed to PakMart flash deals!");
       });
 
-      let admSelectedImg = IMG_TECH;
+      let admSelectedImgs = [IMG_TECH];
       function syncAdminSubcatDropdown() {
         const catName = document.getElementById("admProdCat").value;
         const catObj = CATEGORIES.find(c => c.name === catName);
@@ -4444,28 +4445,46 @@ create policy "Public can place orders" on orders for insert to anon with check 
       document.getElementById("admProdCat").addEventListener("change", syncAdminSubcatDropdown);
       syncAdminSubcatDropdown();
 
-      document.getElementById("admProdImgFile").addEventListener("change", e => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = ev => {
-          admSelectedImg = ev.target.result;
-          document.getElementById("admProdImgPreview").src = admSelectedImg;
-          document.getElementById("admProdImgStatus").textContent = file.name;
+      function renderAdminProductImageSelection() {
+        const preview = document.getElementById("admProdImgPreview");
+        const status = document.getElementById("admProdImgStatus");
+        const thumbs = document.getElementById("admProdImgThumbs");
+        if (admSelectedImgs.length) preview.src = admSelectedImgs[0];
+        status.textContent = admSelectedImgs.length + " image" + (admSelectedImgs.length === 1 ? "" : "s") + " selected";
+        thumbs.innerHTML = admSelectedImgs.map((src, i) => `<div class="relative w-12 h-12"><img src="${src}" alt="Product image ${i+1}" class="w-12 h-12 object-cover rounded-lg border border-slate-200"><button type="button" data-remove-product-image="${i}" aria-label="Remove image ${i+1}" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-600 text-white text-xs font-bold">×</button></div>`).join("");
+      }
+      document.getElementById("admProdImgThumbs").addEventListener("click", e => {
+        const btn = e.target.closest("[data-remove-product-image]");
+        if (!btn) return;
+        admSelectedImgs.splice(Number(btn.dataset.removeProductImage), 1);
+        if (!admSelectedImgs.length) admSelectedImgs = [IMG_TECH];
+        renderAdminProductImageSelection();
+      });
+      document.getElementById("admProdImgFile").addEventListener("change", async e => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        const readFile = file => new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        try {
+          admSelectedImgs = await Promise.all(files.map(readFile));
           document.getElementById("admProdImgUrl").value = "";
-          showToast("Product image uploaded & ready!");
-        };
-        reader.readAsDataURL(file);
+          renderAdminProductImageSelection();
+          showToast(admSelectedImgs.length + " product images uploaded!");
+        } catch (err) { showToast("Could not read one or more images.", "error"); }
       });
 
       document.getElementById("admProdImgUrl").addEventListener("input", e => {
         const url = e.target.value.trim();
         if (url) {
-          admSelectedImg = url;
-          document.getElementById("admProdImgPreview").src = url;
-          document.getElementById("admProdImgStatus").textContent = "Custom image URL";
+          admSelectedImgs = [url];
+          renderAdminProductImageSelection();
         }
       });
+      renderAdminProductImageSelection();
 
       document.getElementById("adminAddProductForm").addEventListener("submit", async e => {
         e.preventDefault();
@@ -4485,7 +4504,8 @@ create policy "Public can place orders" on orders for insert to anon with check 
           oldPrice: Math.round(price * 1.25),
           rating: 5.0,
           reviews: 1,
-          img: admSelectedImg,
+          img: admSelectedImgs[0] || IMG_TECH,
+          images: admSelectedImgs.slice(),
           badge: "Leader Pick",
           desc: subcategory ? `Added in ${category} (${subcategory}).` : "Added by PakMart Leader."
         };
@@ -4504,6 +4524,9 @@ create policy "Public can place orders" on orders for insert to anon with check 
         }
         document.getElementById("admProdName").value = "";
         document.getElementById("admProdImgFile").value = "";
+        admSelectedImgs = [IMG_TECH];
+        document.getElementById("admProdImgUrl").value = "";
+        renderAdminProductImageSelection();
         document.getElementById("admProdImgUrl").value = "";
         renderCategoriesGrid();
         renderProducts();
