@@ -2000,8 +2000,8 @@ create policy "Public can place orders" on orders for insert to anon with check 
     } catch (e) {}
 
     async function persistProducts() {
-      try { localStorage.removeItem("pakmart_custom_products"); } catch (e) {}
       if (state.adminUnlocked && state.supabaseClient) return await saveSharedCatalog();
+      showToast("Product changes are not synced. Connect Supabase and unlock Leader Mode first.", "error");
       return false;
     }
 
@@ -2496,6 +2496,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
         pakmartRealtimeChannel = client.channel("pakmart-storefront-sync")
           .on("postgres_changes", { event: "*", schema: "public", table: "storefront_catalog" }, () => loadSharedCatalog(false))
           .on("postgres_changes", { event: "*", schema: "public", table: "storefront_deals" }, () => loadSharedDeals())
+          .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => { if (state.adminUnlocked) loadSharedOrders(); })
           .subscribe();
         if (!silent) showToast("Connected to Supabase. Shared catalogue and live updates are active.");
         return true;
