@@ -1335,7 +1335,7 @@
               <div id="adminCombosList" class="grid sm:grid-cols-2 gap-3"></div>
             </div>
 
-            <!-- Product Discounts & Wholesale Tiers Editor -->
+            <!-- Product Deals & Pricing Editor -->
             <div class="space-y-3">
               <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div>
@@ -2881,7 +2881,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
           <li>Items must be unused, in original packaging, with tags and accessories included.</li>
           <li>Open the parcel in front of the courier if possible. If the item is wrong, damaged or defective, message us on WhatsApp the same day with photos or an unboxing video.</li>
           <li>Hygiene products (personal care, undergarments, perfume) can only be returned if sealed and unopened.</li>
-          <li>Wholesale and custom orders are returned only if faulty or incorrect.</li>
+          <li>Custom orders are returned only if faulty or incorrect.</li>
         </ul>
         <p><strong>Refunds.</strong> Once we receive and check the item, we exchange it or refund you by JazzCash, Easypaisa or bank transfer. Original delivery charges are not refunded unless the error was ours.</p>
         <p>To start a return, contact us with your order ID (it looks like PKM-12345).</p>` },
@@ -5083,7 +5083,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
           if (p) {
             p.dealType = t.value;
             const disc = Math.round(((p.oldPrice - p.price) / p.oldPrice) * 100);
-            p.badge = t.value === "mega" ? `MEGA ${disc}% OFF` : (t.value === "wholesale" ? "WHOLESALE" : "COMBO SAVE");
+            p.badge = t.value === "mega" ? `MEGA ${disc}% OFF` : "COMBO SAVE";
             persistProducts();
             renderProducts();
             showToast(`Updated deal type for "${p.name.slice(0, 20)}..."`);
@@ -5094,7 +5094,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
             const pct = Math.max(0, Math.min(10, Number(t.value) || 0));
             if (p.oldPrice <= p.price) p.oldPrice = Math.round(p.price * 1.4);
             p.price = Math.max(50, Math.round(p.oldPrice * (1 - pct / 100)));
-            p.badge = p.dealType === "mega" ? `MEGA ${pct}% OFF` : (p.dealType === "wholesale" ? `WHOLESALE -${pct}%` : `COMBO -${pct}%`);
+            p.badge = p.dealType === "mega" ? `MEGA ${pct}% OFF` : `COMBO -${pct}%`;
             persistProducts();
             renderAdminDashboard();
             renderProducts();
