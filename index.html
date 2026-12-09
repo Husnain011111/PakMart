@@ -2427,9 +2427,35 @@ create policy "Public can place orders" on orders for insert to anon with check 
       return true;
     }
 
+    let supabaseLibraryPromise = null;
+    async function ensureSupabaseLibrary() {
+      if (window.supabase?.createClient) return true;
+      if (!supabaseLibraryPromise) {
+        supabaseLibraryPromise = new Promise(resolve => {
+          const sources = [
+            "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js",
+            "https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js"
+          ];
+          let index = 0;
+          const loadNext = () => {
+            if (window.supabase?.createClient) return resolve(true);
+            if (index >= sources.length) return resolve(false);
+            const script = document.createElement("script");
+            script.src = sources[index++];
+            script.onload = () => resolve(!!window.supabase?.createClient);
+            script.onerror = loadNext;
+            document.head.appendChild(script);
+          };
+          loadNext();
+        });
+      }
+      return supabaseLibraryPromise;
+    }
+
     async function connectSupabase(url, key, silent = false) {
-      if (!window.supabase || !url || !key) {
+      if (!url || !key || !(await ensureSupabaseLibrary())) {
         updateSupabaseBadge(false);
+        if (!silent) showToast("Supabase library could not load. Check your connection or browser extensions.", "error");
         return false;
       }
       try {
@@ -3090,20 +3116,29 @@ create policy "Public can place orders" on orders for insert to anon with check 
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
 
-      // Restore Supabase config if saved
-      try {
-        const sbUrl = localStorage.getItem("pakmart_sb_url");
-        const sbKey = localStorage.getItem("pakmart_sb_key");
-        if (sbUrl && sbKey) {
-          document.getElementById("sbUrlInput").value = sbUrl;
-          document.getElementById("sbKeyInput").value = sbKey;
-          connectSupabase(sbUrl, sbKey, true);
-        } else if (SUPABASE_CONFIG.url && SUPABASE_CONFIG.key) {
-          document.getElementById("sbUrlInput").value = SUPABASE_CONFIG.url;
-          document.getElementById("sbKeyInput").value = SUPABASE_CONFIG.key;
-          connectSupabase(SUPABASE_CONFIG.url, SUPABASE_CONFIG.key, true);
+      // Restore saved config, but fall back to the website's verified project config.
+      (async () => {
+        let savedUrl = "", savedKey = "";
+        try {
+          savedUrl = localStorage.getItem("pakmart_sb_url") || "";
+          savedKey = localStorage.getItem("pakmart_sb_key") || "";
+        } catch (e) {}
+        const urlInput = document.getElementById("sbUrlInput");
+        const keyInput = document.getElementById("sbKeyInput");
+        if (urlInput) urlInput.value = SUPABASE_CONFIG.url;
+        if (keyInput) keyInput.value = SUPABASE_CONFIG.key;
+        let connected = false;
+        if (savedUrl && savedKey) connected = await connectSupabase(savedUrl, savedKey, true);
+        if (!connected && SUPABASE_CONFIG.url && SUPABASE_CONFIG.key) {
+          connected = await connectSupabase(SUPABASE_CONFIG.url, SUPABASE_CONFIG.key, true);
+          if (connected) {
+            try {
+              localStorage.setItem("pakmart_sb_url", SUPABASE_CONFIG.url);
+              localStorage.setItem("pakmart_sb_key", SUPABASE_CONFIG.key);
+            } catch (e) {}
+          }
         }
-      } catch (e) {}
+      })();
 
       document.getElementById("supabaseForm").addEventListener("submit", async e => {
         e.preventDefault();
