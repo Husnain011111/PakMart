@@ -5125,7 +5125,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
         } else if (t.dataset.admDealDisc !== undefined) {
           const p = PRODUCTS.find(x => x.id === Number(t.dataset.admDealDisc));
           if (p) {
-            const pct = Math.max(0, Math.min(10, Number(t.value) || 0));
+            const pct = Math.max(0, Math.min(90, Number(t.value) || 0));
             if (p.oldPrice <= p.price) p.oldPrice = Math.round(p.price * 1.4);
             p.price = Math.max(50, Math.round(p.oldPrice * (1 - pct / 100)));
             p.badge = p.dealType === "mega" ? `MEGA ${pct}% OFF` : `COMBO -${pct}%`;
