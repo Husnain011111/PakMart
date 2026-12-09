@@ -4606,23 +4606,29 @@ create policy "Public can place orders" on orders for insert to anon with check 
         showToast(`Added "${name}" with image!`);
       });
 
-      document.getElementById("adminProductsTbody").addEventListener("change", e => {
+      document.getElementById("adminProductsTbody").addEventListener("change", async e => {
         const imgPid = Number(e.target.dataset.admEditImg);
         if (imgPid && e.target.files?.[0]) {
           const file = e.target.files[0];
           const reader = new FileReader();
-          reader.onload = ev => {
+          reader.onload = async ev => {
             const prod = PRODUCTS.find(p => p.id === imgPid);
-            if (prod) {
-              prod.img = ev.target.result;
-              if (prod.images?.length) prod.images[0] = prod.img;
-              else prod.images = [prod.img];
-              persistProducts();
-              renderProducts();
-              renderAdminDashboard();
-              logHistory("Catalog", "Leader", `Updated image for "${prod.name}"`);
-              showToast(`Updated image for "${prod.name.slice(0, 22)}..."`);
+            if (!prod) return;
+            const uploaded = await uploadAdminProductImages([ev.target.result]);
+            if (!uploaded?.length) return;
+            const previous = { img: prod.img, images: Array.isArray(prod.images) ? [...prod.images] : [] };
+            prod.img = uploaded[0];
+            if (prod.images?.length) prod.images[0] = prod.img;
+            else prod.images = [prod.img];
+            if (!(await persistProducts())) {
+              prod.img = previous.img;
+              prod.images = previous.images;
+              return;
             }
+            renderProducts();
+            renderAdminDashboard();
+            logHistory("Catalog", "Leader", `Updated image for "${prod.name}"`);
+            showToast(`Updated image for "${prod.name.slice(0, 22)}..."`);
           };
           reader.readAsDataURL(file);
           return;
