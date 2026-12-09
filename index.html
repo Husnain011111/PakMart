@@ -2409,32 +2409,48 @@ create policy "Public can place orders" on orders for insert to anon with check 
       if (!url || !key || !(await ensureSupabaseLibrary())) {
         state.supabaseClient = null;
         updateSupabaseBadge(false);
-        if (!silent) showToast("Supabase library could not load. Check your connection or browser extensions.", "error");
+        if (!silent) showToast("Supabase client library could not load. Check your connection or browser extensions.", "error");
         return false;
       }
+      let client = null;
       try {
-        const client = window.supabase.createClient(url, key, {
+        client = window.supabase.createClient(url, key, {
           auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
         });
-        const { data: probe, error: probeError } = await client.from("storefront_catalog").select("id").eq("id", "main").maybeSingle();
+        const { error: probeError } = await client.from("storefront_catalog").select("id").eq("id", "main").maybeSingle();
         if (probeError) throw probeError;
+
+        // A successful database probe means the connection is live. Optional
+        // catalogue/deal rendering must never disable authentication itself.
         state.supabaseClient = client;
         updateSupabaseBadge(true);
-        const catalogLoaded = await loadSharedCatalog(false);
-        const dealsLoaded = await loadSharedDeals();
-        if (!catalogLoaded || !dealsLoaded) throw new Error("The database responded, but one or more shared store settings could not be loaded.");
+
+        try {
+          const catalogLoaded = await loadSharedCatalog(false);
+          if (!catalogLoaded) console.warn("PakMart: connected to Supabase, but catalogue refresh failed.");
+        } catch (catalogError) {
+          console.warn("PakMart: catalogue refresh failed after successful DB connection:", catalogError);
+        }
+        try {
+          const dealsLoaded = await loadSharedDeals();
+          if (!dealsLoaded) console.warn("PakMart: connected to Supabase, but deals refresh failed.");
+        } catch (dealsError) {
+          console.warn("PakMart: deals refresh failed after successful DB connection:", dealsError);
+        }
+
         if (pakmartRealtimeChannel) { try { await client.removeChannel(pakmartRealtimeChannel); } catch (e) {} }
         pakmartRealtimeChannel = client.channel("pakmart-storefront-sync")
           .on("postgres_changes", { event: "*", schema: "public", table: "storefront_catalog" }, () => loadSharedCatalog(false))
           .on("postgres_changes", { event: "*", schema: "public", table: "storefront_deals" }, () => loadSharedDeals())
           .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => { if (state.adminUnlocked) loadSharedOrders(); })
           .subscribe();
-        if (!silent) showToast("Connected to Supabase. Shared catalogue and live updates are active.");
+        if (!silent) showToast("Database connected. Shared data is refreshing.", "success");
         return true;
       } catch (err) {
         state.supabaseClient = null;
         updateSupabaseBadge(false);
-        if (!silent) showToast("Supabase connection failed: " + (err?.message || String(err)), "error");
+        console.error("PakMart Supabase connection failed:", err);
+        if (!silent) showToast("Database connection failed: " + (err?.message || String(err)), "error");
         return false;
       }
     }
@@ -4306,6 +4322,8 @@ create policy "Public can place orders" on orders for insert to anon with check 
         const pwd = document.getElementById("adminPasswordInput").value.trim();
         const err = document.getElementById("adminLoginError");
         const email = document.getElementById("adminEmailInput").value.trim();
+        err.classList.add("hidden");
+        err.textContent = "";
         if (!state.supabaseClient) {
           err.textContent = "Reconnecting to PakMart database...";
           err.classList.remove("hidden");
