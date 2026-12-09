@@ -2452,6 +2452,18 @@ create policy "Public can place orders" on orders for insert to anon with check 
       return supabaseLibraryPromise;
     }
 
+    // Refresh shared products when a device returns to the storefront.
+    let lastSharedCatalogRefresh = 0;
+    async function refreshSharedCatalogOnReturn() {
+      if (document.visibilityState !== "visible" || !state.supabaseClient) return;
+      const now = Date.now();
+      if (now - lastSharedCatalogRefresh < 5000) return;
+      lastSharedCatalogRefresh = now;
+      await loadSharedCatalog(false);
+    }
+    document.addEventListener("visibilitychange", refreshSharedCatalogOnReturn);
+    window.addEventListener("focus", refreshSharedCatalogOnReturn);
+
     async function connectSupabase(url, key, silent = false) {
       if (!url || !key || !(await ensureSupabaseLibrary())) {
         updateSupabaseBadge(false);
@@ -4515,7 +4527,18 @@ create policy "Public can place orders" on orders for insert to anon with check 
         newProd.storeName = state.sellerAccount ? state.sellerAccount.storeName : "My PakMart Store";
       newProd.storeCity = state.sellerAccount ? state.sellerAccount.city : "Lahore";
       PRODUCTS.unshift(newProd);
-      await saveSharedCatalog();
+      // Never report success unless the shared database confirms the write.
+      if (!state.supabaseClient) {
+        await connectSupabase(SUPABASE_CONFIG.url, SUPABASE_CONFIG.key, true);
+      }
+      const synced = await saveSharedCatalog();
+      if (!synced) {
+        PRODUCTS.splice(PRODUCTS.indexOf(newProd), 1);
+        renderProducts();
+        renderAdminDashboard();
+        showToast("Product was not saved to the shared database. Reconnect Supabase and try again.", "error");
+        return;
+      }
         document.getElementById("admProdName").value = "";
         document.getElementById("admProdImgFile").value = "";
         admSelectedImgs = [IMG_TECH];
