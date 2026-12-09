@@ -396,7 +396,7 @@
                     <img id="heroDealImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="3D Featured Deal" class="deal-3d-pop-lg w-12 h-12 sm:w-16 sm:h-16 rounded-xl object-cover border-2 border-amber-400/50 shadow-xl shrink-0 bg-slate-800" />
                     <div class="min-w-0 flex-1">
                       <p id="heroDealTitle" class="text-xs sm:text-sm font-extrabold text-white truncate">55" 4K 3D Frameless Smart TV</p>
-                      <p id="heroDealSub" class="text-[11px] text-emerald-300 font-medium truncate">Wholesale 5+: PKR 64,999 · Free COD</p>
+                      <p id="heroDealSub" class="text-[11px] text-emerald-300 font-medium truncate">Featured offer · Free COD</p>
                       <div class="flex items-baseline gap-2 mt-0.5">
                         <span id="heroDealPrice" class="text-sm sm:text-lg font-extrabold text-amber-300">PKR 74,999</span>
                         <span id="heroDealOldPrice" class="text-[11px] text-slate-400 line-through">PKR 124,999</span>
@@ -749,7 +749,6 @@
           <li><button type="button" data-scroll-to="section-categories" class="hover:text-white transition">Explore All <span data-cat-count>26</span> Categories</button></li>
           <li><button type="button" data-scroll-to="section-bundles" class="hover:text-white transition">Bundle &amp; Save 8%</button></li>
           <li><button type="button" data-policy="returns" class="hover:text-white transition">Returns &amp; Refunds</button></li>
-          <li><button type="button" data-quick-deal="wholesale" class="hover:text-white transition text-emerald-300">Wholesale Bulk Pricing</button></li>
           <li><button type="button" data-policy="shipping" class="hover:text-white transition">Shipping &amp; Delivery</button></li>
           <li><button type="button" data-policy="faq" class="hover:text-white transition">FAQ</button></li>
           <li><button type="button" data-policy="contact" class="hover:text-white transition">Contact Us</button></li>
@@ -1340,20 +1339,8 @@
             <div class="space-y-3">
               <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div>
-                  <h4 class="text-sm font-extrabold text-slate-900">Product Deals, Discounts &amp; Wholesale Pricing</h4>
-                  <p class="text-xs text-slate-500">Edit any product's Discount %, Retail Price, Old Price, or apply a Bulk Discount % across deals.</p>
-                </div>
-                <div class="flex flex-wrap items-center gap-2 bg-rose-50 border border-rose-200 rounded-xl p-2 text-xs">
-                  <select id="adminBulkDiscTarget" aria-label="Bulk discount target" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white font-semibold text-slate-800">
-                    <option value="all">All Products</option>
-                    <option value="mega">Mega Deals Only</option>
-<option value="combo">Combo Packs Only</option>
-                  </select>
-                  <div class="flex items-center gap-1">
-                    <input id="adminBulkDiscPct" type="number" min="0" max="85" value="35" class="w-16 px-2 py-1.5 rounded-lg border border-rose-200 bg-white font-extrabold text-rose-600" />
-                    <span class="font-bold text-rose-700">% OFF</span>
-                  </div>
-                  <button type="button" id="adminApplyBulkDiscBtn" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold transition">Apply Discount</button>
+                  <h4 class="text-sm font-extrabold text-slate-900">Product Deals &amp; Pricing</h4>
+                  <p class="text-xs text-slate-500">Edit each product's discount, retail price and old price.</p>
                 </div>
               </div>
               <div class="overflow-x-auto border border-slate-200 rounded-2xl">
@@ -1365,8 +1352,6 @@
                       <th class="p-3 font-bold">Discount %</th>
                       <th class="p-3 font-bold">Retail (PKR)</th>
                       <th class="p-3 font-bold">Old Price</th>
-                      <th class="p-3 font-bold">5+ Wholesale</th>
-                      <th class="p-3 font-bold">10+ Carton</th>
                     </tr>
                   </thead>
                   <tbody id="adminDealsTbody" class="divide-y divide-slate-100 bg-white"></tbody>
@@ -1657,7 +1642,6 @@ create policy "Public can place orders" on orders for insert to anon with check 
 
     // Enrich every product with dealType (mega, wholesale, combo) & rich 20%-55% discounts + wholesale tiers
     const MEGA_IDS = [101, 106, 1, 4, 5, 11, 16, 26, 30];
-    const WHOLESALE_IDS = [104, 1, 4, 6, 9, 13, 18, 22, 24, 28, 30];
     const COMBO_IDS = [101, 102, 103, 104, 105, 106, 1, 2, 9, 12, 13, 15, 16, 18, 20, 24, 26, 30];
     PRODUCTS.forEach(p => {
       if (MEGA_IDS.includes(p.id)) {
@@ -1665,10 +1649,6 @@ create policy "Public can place orders" on orders for insert to anon with check 
         p.dealType = "mega";
         const disc = Math.round(((p.oldPrice - p.price) / p.oldPrice) * 100);
         p.badge = `MEGA ${disc}% OFF`;
-      } else if (WHOLESALE_IDS.includes(p.id)) {
-        p.oldPrice = Math.max(p.oldPrice, Math.round(p.price * 1.42));
-        p.dealType = "wholesale";
-        p.badge = "WHOLESALE";
       } else if (COMBO_IDS.includes(p.id)) {
         p.oldPrice = Math.max(p.oldPrice, Math.round(p.price * 1.38));
         p.dealType = "combo";
@@ -1727,9 +1707,8 @@ create policy "Public can place orders" on orders for insert to anon with check 
 
     const DEFAULT_HERO_DEALS = [
       { id: 901, tag: "MEGA 45% OFF", color: "bg-rose-600", sub: "3D Smart TV + 2x 3D Glasses · Free COD" },
-      { id: 30, tag: "BULK 10% OFF", color: "bg-emerald-600", sub: "5+ pcs: 10% off · Loadshedding Saver" },
       { id: 101, tag: "COMBO 40% OFF", color: "bg-amber-500 text-slate-900", sub: "3-Pc Embroidered Lawn + Chiffon Dupatta" },
-      { id: 4, tag: "FLASH 42% OFF", color: "bg-indigo-600", sub: "TWS Pro ANC AirPods · Wholesale 5+: PKR 1,638" }
+      { id: 4, tag: "FLASH 42% OFF", color: "bg-indigo-600", sub: "TWS Pro ANC AirPods · Free COD" }
     ];
     let HERO_DEALS = DEFAULT_HERO_DEALS.map(d => ({ ...d }));
     try {
@@ -2140,7 +2119,6 @@ create policy "Public can place orders" on orders for insert to anon with check 
       const renderProductCard = (p) => {
         const isWished = state.wishlist.includes(p.id);
         const discountPct = Math.round(((p.oldPrice - p.price) / p.oldPrice) * 100);
-        const w5 = Math.round(p.price * 0.90);
         const priceBlock = `
             <div class="space-y-1">
               <div class="flex items-baseline gap-2">
@@ -2348,6 +2326,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
       }
       const cloudProducts = Array.isArray(data?.products) ? data.products : [];
       const cloudCategories = Array.isArray(data?.categories) ? data.categories : [];
+      cloudProducts.forEach(p => { if (p.dealType === "wholesale") { p.dealType = "combo"; p.badge = "COMBO SAVE"; } });
       PRODUCTS.splice(0, PRODUCTS.length, ...cloudProducts);
       CATEGORIES.splice(0, CATEGORIES.length, ...cloudCategories);
       try { localStorage.removeItem("pakmart_custom_products"); } catch (e) {}
@@ -2629,8 +2608,6 @@ create policy "Public can place orders" on orders for insert to anon with check 
       `).join("");
 
       const discountPct = Math.round(((p.oldPrice - p.price) / p.oldPrice) * 100);
-      const w5 = p.wholesale5 || Math.round(p.price * 0.78);
-      const w10 = p.price;
       document.getElementById("pdpCategoryBadge").textContent = p.category;
       document.getElementById("pdpSegmentBadge").textContent = p.badge;
       document.getElementById("pdpTitle").textContent = p.name;
@@ -2948,7 +2925,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
         </ul>` },
       about: { tab: "About", title: "About PakMart", html: () => `
         <p>PakMart is an online marketplace for Pakistan with ${CATEGORIES.length} categories, from electronics and fashion to home, grocery and solar backup.</p>
-        <p>We offer nationwide Cash on Delivery, wholesale pricing on bulk orders, combo deals and a 7-day return policy, delivered by PostEx, Trax, Leopards and M&amp;P.</p>` }
+        <p>We offer nationwide Cash on Delivery, combo packs and a 7-day return policy, delivered by PostEx, Trax, Leopards and M&amp;P.</p>` }
     };
     function openPolicy(key) {
       const page = POLICY_PAGES[key] || POLICY_PAGES.returns;
@@ -3897,8 +3874,6 @@ create policy "Public can place orders" on orders for insert to anon with check 
             </td>
             <td class="p-2.5"><input type="number" min="50" value="${p.price}" data-adm-deal-price="${p.id}" class="w-20 px-2 py-1 rounded-lg border border-slate-200 font-bold text-emerald-700" /></td>
             <td class="p-2.5"><input type="number" min="50" value="${p.oldPrice}" data-adm-deal-old="${p.id}" class="w-20 px-2 py-1 rounded-lg border border-slate-200 text-slate-600" /></td>
-            <td class="p-2.5"><input type="number" min="50" value="${Math.round(p.price * 0.90)}" data-adm-deal-w5="${p.id}" class="w-20 px-2 py-1 rounded-lg border border-slate-200 font-semibold text-emerald-700" /></td>
-            <td class="p-2.5"><input type="number" min="50" value="${p.price}" data-adm-deal-w10="${p.id}" class="w-20 px-2 py-1 rounded-lg border border-slate-200 font-semibold text-amber-700" /></td>
           </tr>
         `;
         }).join("");
@@ -5151,22 +5126,6 @@ create policy "Public can place orders" on orders for insert to anon with check 
             if (window.renderHero3dDeal) window.renderHero3dDeal();
             showToast("Updated compare-at price");
           }
-        } else if (t.dataset.admDealW5 !== undefined) {
-          const p = PRODUCTS.find(x => x.id === Number(t.dataset.admDealW5));
-          if (p) {
-            p.wholesale5 = Math.round(p.price * 0.90);
-            persistProducts();
-            renderProducts();
-            showToast("Updated 5+ wholesale rate");
-          }
-        } else if (t.dataset.admDealW10 !== undefined) {
-          const p = PRODUCTS.find(x => x.id === Number(t.dataset.admDealW10));
-          if (p) {
-            p.wholesale10 = p.price;
-            persistProducts();
-            renderProducts();
-            showToast("Updated 10+ carton rate");
-          }
         }
       });
       document.getElementById("saveSharedDealsBtn")?.addEventListener("click", saveSharedDeals);
@@ -5197,25 +5156,6 @@ create policy "Public can place orders" on orders for insert to anon with check 
         document.getElementById("mobileDrawer")?.classList.remove("hidden");
       });
 
-
-      document.getElementById("adminApplyBulkDiscBtn")?.addEventListener("click", () => {
-        const target = document.getElementById("adminBulkDiscTarget")?.value || "all";
-        const pct = Math.max(0, Math.min(10, Number(document.getElementById("adminBulkDiscPct")?.value || 0)));
-        let count = 0;
-        PRODUCTS.forEach(p => {
-          if (target === "all" || p.dealType === target) {
-            if (p.oldPrice <= p.price) p.oldPrice = Math.round(p.price * 1.4);
-            p.price = Math.max(50, Math.round(p.oldPrice * (1 - pct / 100)));
-            p.badge = p.dealType === "mega" ? `MEGA ${pct}% OFF` : (p.dealType === "wholesale" ? `WHOLESALE -${pct}%` : `COMBO -${pct}%`);
-            count++;
-          }
-        });
-        persistProducts();
-        renderAdminDashboard();
-        renderProducts();
-        if (window.renderHero3dDeal) window.renderHero3dDeal();
-        showToast(`Applied ${pct}% discount to ${count} products!`);
-      });
 
       if (window.lucide) lucide.createIcons();
     });
