@@ -1640,7 +1640,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
     const PRODUCTS = [];
 
 
-    // Enrich every product with dealType (mega, wholesale, combo) & rich 20%-55% discounts + wholesale tiers
+    // Assign storefront deal types and sale badges.
     const MEGA_IDS = [101, 106, 1, 4, 5, 11, 16, 26, 30];
     const COMBO_IDS = [101, 102, 103, 104, 105, 106, 1, 2, 9, 12, 13, 15, 16, 18, 20, 24, 26, 30];
     PRODUCTS.forEach(p => {
@@ -1660,7 +1660,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
           });
 
     function getUnitPrice(p, qty = 1, isBundle = false, bundleDiscPct = 0) {
-      // No wholesale or quantity-based bulk pricing.
+      // No quantity-based bulk pricing.
       return p.price;
     }
 
@@ -2068,8 +2068,6 @@ create policy "Public can place orders" on orders for insert to anon with check 
       if (state.activeSegment !== "all") {
         if (state.activeSegment === "mega") {
           list = list.filter(p => p.dealType === "mega" || Math.round(((p.oldPrice - p.price) / p.oldPrice) * 100) >= 35);
-        } else if (state.activeSegment === "wholesale") {
-          list = list.filter(p => p.dealType === "wholesale" || WHOLESALE_IDS.includes(p.id));
         } else if (state.activeSegment === "combo") {
           list = list.filter(p => p.dealType === "combo" || COMBO_IDS.includes(p.id));
         } else {
