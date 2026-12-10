@@ -1252,7 +1252,22 @@
                   <label for="admProdDelivery" class="block text-[11px] font-semibold text-slate-700 mb-1">Delivery Charges (PKR)</label>
                   <input id="admProdDelivery" type="number" min="0" value="250" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-emerald-500" />
                 </div>
-                <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition h-[34px]">+ Add Product</button>
+                <button id="admProductSubmitBtn" type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition h-[34px]">+ Add Product</button>
+              </div>
+              <div class="grid sm:grid-cols-2 gap-3 p-3 rounded-xl border border-slate-200 bg-white">
+                <div class="space-y-2">
+                  <label class="flex items-center gap-2 text-xs font-bold text-slate-700"><input id="admEnableColors" type="checkbox" class="accent-emerald-600"> Enable colour options</label>
+                  <input id="admProdColors" type="text" placeholder="e.g. Black, White, Pink, Blue" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" />
+                  <p class="text-[10px] text-slate-500">Separate colours with commas. Toggle off to hide colour selection.</p>
+                </div>
+                <div class="space-y-2">
+                  <label class="flex items-center gap-2 text-xs font-bold text-slate-700"><input id="admEnableSizes" type="checkbox" class="accent-emerald-600"> Enable size options</label>
+                  <input id="admProdSizes" type="text" placeholder="e.g. S, M, L, XL, XXL" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs" />
+                  <p class="text-[10px] text-slate-500">Separate sizes with commas. Toggle off to hide size selection.</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="admCancelEdit" type="button" class="hidden px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold">Cancel Edit</button>
               </div>
               <div class="grid sm:grid-cols-12 gap-3 items-center pt-2 border-t border-slate-200/80">
                 <div class="sm:col-span-2">
@@ -2286,6 +2301,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-bold text-slate-900 truncate">${p.name}</p>
                 <p class="text-[11px] text-slate-500">${p.category}</p>
+                ${item.selectedOptions && Object.keys(item.selectedOptions).length ? `<p class="text-[10px] text-slate-500">${Object.entries(item.selectedOptions).map(([k,v])=>k+": "+v).join(" · ")}</p>` : ""}
                 <div class="flex items-center justify-between mt-2">
                   <span class="text-xs font-extrabold text-emerald-700">${fmtPKR(unitPrice * item.qty)}</span>
                   <div class="flex items-center gap-1.5">
@@ -2685,11 +2701,15 @@ create policy "Public can place orders" on orders for insert to anon with check 
       document.getElementById("pdpWishBtn").className = `p-3 rounded-xl border transition ${wished ? "border-rose-300 bg-rose-50 text-rose-500" : "border-slate-200 hover:bg-slate-50 text-slate-600"}`;
 
       document.getElementById("pdpSku").textContent = `PKM-${String(p.id).padStart(4, "0")}`;
-      const variants = p.variants || ["Standard Pack", "Gift Box Edition", "Express COD"];
-      if (!state.pdpVariant) state.pdpVariant = variants[0];
-      document.getElementById("pdpVariants").innerHTML = variants.map(v => `
-        <button type="button" data-pdp-variant="${v}" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${state.pdpVariant === v ? "border-emerald-600 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}">${v}</button>
-      `).join("");
+      const optionGroups = [];
+      if (p.enableColors && Array.isArray(p.colors) && p.colors.length) optionGroups.push(["Colour", p.colors, "colour"]);
+      if (p.enableSizes && Array.isArray(p.sizes) && p.sizes.length) optionGroups.push(["Size", p.sizes, "size"]);
+      const selectedOptions = state.pdpVariant && typeof state.pdpVariant === "object" ? state.pdpVariant : {};
+      document.getElementById("pdpVariants").innerHTML = optionGroups.length ? optionGroups.map(([label,values,key]) => `
+        <div class="w-full mb-2"><p class="text-[11px] font-bold text-slate-600 mb-1">${label}</p><div class="flex flex-wrap gap-2">${values.map(v => `
+          <button type="button" data-pdp-option-key="${key}" data-pdp-option-value="${v}" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${selectedOptions[key] === v ? "border-emerald-600 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}">${v}</button>
+        `).join("")}</div></div>`
+      ).join("") : '<p class="text-xs text-slate-500">No colour or size options required.</p>';
 
       document.getElementById("pdpFullSpecDesc").textContent = `${p.desc} Tested for quality and packed securely at PakMart's fulfillment center for nationwide Cash on Delivery across Pakistan.`;
       const specs = [
@@ -2750,13 +2770,14 @@ create policy "Public can place orders" on orders for insert to anon with check 
       document.getElementById("section-catalog").scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
-    function addToCart(id, isBundle = false, qty = 1, bundleDiscPct = 12) {
-      const existing = state.cart.find(i => i.id === id && Boolean(i.isBundle) === isBundle);
+    function addToCart(id, isBundle = false, qty = 1, bundleDiscPct = 12, selectedOptions = {}) {
+      const optionKey = JSON.stringify(selectedOptions || {});
+      const existing = state.cart.find(i => i.id === id && Boolean(i.isBundle) === isBundle && JSON.stringify(i.selectedOptions || {}) === optionKey);
       if (existing) {
         existing.qty += qty;
         if (isBundle) existing.bundleDiscPct = bundleDiscPct;
       } else {
-        state.cart.push({ id, qty, isBundle, bundleDiscPct });
+        state.cart.push({ id, qty, isBundle, bundleDiscPct, selectedOptions: selectedOptions || {} });
       }
       persist();
       renderCartAndWishlist();
@@ -3652,7 +3673,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
           const p = PRODUCTS.find(x => x.id === item.id);
           if (!p) return null;
           const unit = getUnitPrice(p, item.qty, Boolean(item.isBundle), item.bundleDiscPct || 12);
-          return { id: p.id, name: p.name, img: p.img, qty: item.qty, unit_price: unit, line_total: unit * item.qty };
+          return { id: p.id, name: p.name, img: p.img, qty: item.qty, selected_options: item.selectedOptions || {}, unit_price: unit, line_total: unit * item.qty };
         }).filter(Boolean);
 
         const subtotalPkr = orderItems.reduce((s, it) => s + it.line_total, 0);
@@ -3988,6 +4009,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
                 Image
                 <input type="file" accept="image/*" data-adm-edit-img="${p.id}" class="hidden" />
               </label>
+              <button type="button" data-adm-edit="${p.id}" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold">Edit</button>
               <button type="button" data-adm-del="${p.id}" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 font-semibold">Delete</button>
             </td>
           </tr>
@@ -4460,6 +4482,42 @@ create policy "Public can place orders" on orders for insert to anon with check 
       });
 
       let admSelectedImgs = [IMG_TECH];
+      let admImagesChanged = false;
+      let admEditingProductId = null;
+      function resetAdminProductForm() {
+        admEditingProductId = null;
+        admImagesChanged = false;
+        document.getElementById("adminAddProductForm").reset();
+        document.getElementById("admProdPrice").value = "1999";
+        document.getElementById("admProdDelivery").value = "250";
+        document.getElementById("admProdImgFile").value = "";
+        document.getElementById("admProdImgUrl").value = "";
+        admSelectedImgs = [IMG_TECH];
+        renderAdminProductImageSelection();
+        document.getElementById("admProductSubmitBtn").textContent = "+ Add Product";
+        document.getElementById("admCancelEdit").classList.add("hidden");
+      }
+      function startAdminProductEdit(id) {
+        const p = PRODUCTS.find(x => x.id === id);
+        if (!p) return;
+        admEditingProductId = id;
+        admImagesChanged = false;
+        document.getElementById("admProdName").value = p.name || "";
+        document.getElementById("admProdCat").value = p.category || "";
+        syncAdminSubcatDropdown();
+        document.getElementById("admProdSubcat").value = p.subcategory || "";
+        document.getElementById("admProdPrice").value = p.price || 0;
+        document.getElementById("admProdDelivery").value = p.deliveryCharge ?? 250;
+        document.getElementById("admEnableColors").checked = !!p.enableColors;
+        document.getElementById("admProdColors").value = (p.colors || []).join(", ");
+        document.getElementById("admEnableSizes").checked = !!p.enableSizes;
+        document.getElementById("admProdSizes").value = (p.sizes || []).join(", ");
+        admSelectedImgs = Array.isArray(p.images) && p.images.length ? [...p.images] : [p.img || IMG_TECH];
+        renderAdminProductImageSelection();
+        document.getElementById("admProductSubmitBtn").textContent = "Save Product Changes";
+        document.getElementById("admCancelEdit").classList.remove("hidden");
+        document.getElementById("adminAddProductForm").scrollIntoView({behavior:"smooth",block:"start"});
+      }
       function syncAdminSubcatDropdown() {
         const catName = document.getElementById("admProdCat").value;
         const catObj = CATEGORIES.find(c => c.name === catName);
@@ -4499,6 +4557,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
         });
         try {
           admSelectedImgs = await Promise.all(files.map(readFile));
+          admImagesChanged = true;
           document.getElementById("admProdImgUrl").value = "";
           renderAdminProductImageSelection();
           showToast(admSelectedImgs.length + " product images uploaded!");
@@ -4547,6 +4606,11 @@ create policy "Public can place orders" on orders for insert to anon with check 
         return urls;
       }
 
+      document.getElementById("admCancelEdit").addEventListener("click", resetAdminProductForm);
+      document.getElementById("adminProductsTbody").addEventListener("click", e => {
+        const editBtn = e.target.closest("[data-adm-edit]");
+        if (editBtn) startAdminProductEdit(Number(editBtn.dataset.admEdit));
+      });
       document.getElementById("adminAddProductForm").addEventListener("submit", async e => {
         e.preventDefault();
         const name = document.getElementById("admProdName").value.trim();
@@ -4554,27 +4618,35 @@ create policy "Public can place orders" on orders for insert to anon with check 
         const subcategory = document.getElementById("admProdSubcat").value;
         const price = Number(document.getElementById("admProdPrice").value) || 999;
         const deliveryCharge = Math.max(0, Number(document.getElementById("admProdDelivery").value) || 0);
-        const uploadedImages = await uploadAdminProductImages(admSelectedImgs);
+        const enableColors = document.getElementById("admEnableColors").checked;
+        const colors = enableColors ? document.getElementById("admProdColors").value.split(",").map(x=>x.trim()).filter(Boolean) : [];
+        const enableSizes = document.getElementById("admEnableSizes").checked;
+        const sizes = enableSizes ? document.getElementById("admProdSizes").value.split(",").map(x=>x.trim()).filter(Boolean) : [];
+        if (enableColors && !colors.length) { showToast("Add at least one colour or turn colour options off.", "error"); return; }
+        if (enableSizes && !sizes.length) { showToast("Add at least one size or turn size options off.", "error"); return; }
+        const editing = admEditingProductId ? PRODUCTS.find(p=>p.id===admEditingProductId) : null;
+        const uploadedImages = admImagesChanged || !editing ? await uploadAdminProductImages(admSelectedImgs) : (editing.images?.length ? editing.images : [editing.img]);
         if (!uploadedImages || !uploadedImages.length) return;
+        if (editing) {
+          const before = {...editing, images:[...(editing.images||[])]};
+          Object.assign(editing, {name,category,subcategory,price,deliveryCharge,enableColors,colors,enableSizes,sizes,img:uploadedImages[0],images:uploadedImages});
+          if (!(await saveSharedCatalog())) { Object.assign(editing,before); renderAdminDashboard(); return; }
+          logHistory("Catalog","Leader",`Edited product "${name}" including colour/size options`);
+          resetAdminProductForm();
+          renderProducts(); renderAdminDashboard(); renderCartAndWishlist();
+          showToast(`Updated "${name}" successfully.`);
+          return;
+        }
         const newProd = {
-          id: Date.now(),
-          name,
-          category,
-          subcategory,
-          segment: "new",
-          price,
-          deliveryCharge,
-          oldPrice: Math.round(price * 1.25),
-          rating: 5.0,
-          reviews: 1,
-          img: uploadedImages[0],
-          images: uploadedImages,
-          badge: "Leader Pick",
-          desc: subcategory ? `Added in ${category} (${subcategory}).` : "Added by PakMart Leader."
+          id: Date.now(), name, category, subcategory, segment: "new", price, deliveryCharge,
+          oldPrice: Math.round(price * 1.25), rating: 5.0, reviews: 1,
+          img: uploadedImages[0], images: uploadedImages, badge: "Leader Pick",
+          desc: subcategory ? `Added in ${category} (${subcategory}).` : "Added by PakMart Leader.",
+          enableColors, colors, enableSizes, sizes
         };
         newProd.storeName = state.sellerAccount ? state.sellerAccount.storeName : "My PakMart Store";
-      newProd.storeCity = state.sellerAccount ? state.sellerAccount.city : "Lahore";
-      PRODUCTS.unshift(newProd);
+        newProd.storeCity = state.sellerAccount ? state.sellerAccount.city : "Lahore";
+        PRODUCTS.unshift(newProd);
       // Never report success unless the shared database confirms the write.
       if (!state.supabaseClient) {
         await connectSupabase(SUPABASE_CONFIG.url, SUPABASE_CONFIG.key, true);
@@ -4587,12 +4659,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
         showToast("Product was not saved to the shared database. Reconnect Supabase and try again.", "error");
         return;
       }
-        document.getElementById("admProdName").value = "";
-        document.getElementById("admProdImgFile").value = "";
-        admSelectedImgs = [IMG_TECH];
-        document.getElementById("admProdImgUrl").value = "";
-        renderAdminProductImageSelection();
-        document.getElementById("admProdImgUrl").value = "";
+        resetAdminProductForm();
         renderCategoriesGrid();
         renderProducts();
         renderAdminDashboard();
@@ -4857,12 +4924,23 @@ create policy "Public can place orders" on orders for insert to anon with check 
         state.pdpQty += 1;
         document.getElementById("pdpQtyVal").textContent = state.pdpQty;
       });
+      function getPdpSelectedOptions() {
+        const p = PRODUCTS.find(x=>x.id===state.activeProductId);
+        const chosen = {};
+        if (p?.enableColors) chosen.colour = document.querySelector('[data-pdp-option-key="colour"].is-selected')?.dataset.pdpOptionValue || state.pdpSelectedColour || "";
+        if (p?.enableSizes) chosen.size = document.querySelector('[data-pdp-option-key="size"].is-selected')?.dataset.pdpOptionValue || state.pdpSelectedSize || "";
+        if (p?.enableColors && !chosen.colour) { showToast("Please select a colour.", "error"); return null; }
+        if (p?.enableSizes && !chosen.size) { showToast("Please select a size.", "error"); return null; }
+        return chosen;
+      }
       document.getElementById("pdpAddToCartBtn").addEventListener("click", () => {
-        for (let i = 0; i < state.pdpQty; i++) addToCart(state.activeProductId, false);
+        const options = getPdpSelectedOptions(); if (!options) return;
+        addToCart(state.activeProductId, false, state.pdpQty, 12, options);
         showToast(`Added ${state.pdpQty} item(s) to cart`);
       });
       document.getElementById("pdpBuyNowBtn").addEventListener("click", () => {
-        for (let i = 0; i < state.pdpQty; i++) addToCart(state.activeProductId, false);
+        const options = getPdpSelectedOptions(); if (!options) return;
+        addToCart(state.activeProductId, false, state.pdpQty, 12, options);
         document.getElementById("checkoutModal").classList.remove("hidden");
       });
       document.getElementById("pdpWishBtn").addEventListener("click", () => {
@@ -4879,6 +4957,17 @@ create policy "Public can place orders" on orders for insert to anon with check 
         const navBtn = e.target.closest("[data-nav-view]");
         if (navBtn) {
           showView(navBtn.dataset.navView);
+          return;
+        }
+        const optionBtn = e.target.closest("[data-pdp-option-key]");
+        if (optionBtn) {
+          const key = optionBtn.dataset.pdpOptionKey;
+          const p = PRODUCTS.find(x=>x.id===state.activeProductId);
+          const vals = key === "colour" ? (p?.colors||[]) : (p?.sizes||[]);
+          if (key === "colour") state.pdpSelectedColour = optionBtn.dataset.pdpOptionValue;
+          if (key === "size") state.pdpSelectedSize = optionBtn.dataset.pdpOptionValue;
+          document.querySelectorAll(`[data-pdp-option-key="${key}"]`).forEach(b=>b.classList.toggle("is-selected",b===optionBtn));
+          document.querySelectorAll(`[data-pdp-option-key="${key}"]`).forEach(b=>{ b.classList.toggle("border-emerald-600",b===optionBtn); b.classList.toggle("bg-emerald-50",b===optionBtn); b.classList.toggle("text-emerald-700",b===optionBtn); });
           return;
         }
         const thumbBtn = e.target.closest("[data-pdp-thumb]");
