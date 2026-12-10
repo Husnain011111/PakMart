@@ -2123,8 +2123,36 @@ create policy "Public can place orders" on orders for insert to anon with check 
     }
 
     // Stable crawlable product URLs used by storefront product-card links.
-    function productSeoSlug(name) {
-      return String(name || "product").toLowerCase()
+    const LEGACY_PRODUCT_SEO_SLUGS = {
+  "1796921468217": "black-a9-pro-anc-bluetooth-5-4-wireless-earbuds-with-smart-screen-and-activ",
+  "1796921431345": "white-a9-pro-anc-bluetooth-5-4-wireless-earbuds-with-smart-screen-and-activ",
+  "1796921379459": "genuine-certified-apple-iphone-handsfree-wired-lightning-earphones-deep-bas",
+  "1796921328326": "m10-damix-v-5-3-bluetooth-wireless-earbuds-with-led-display-touch-control-a",
+  "1796921269220": "d-01-handsfree-super-bass-earphones-elegant-design-with-mic-and-inline-cont",
+  "1796921214802": "dolphin-d-08-handsfree-stereo-sound-earphones-noise-cancellation-with-mic-a",
+  "1796921162894": "dolphin-d-07-handsfree-super-bass-stereo-sound-high-quality-audio-with-mic-",
+  "1796921119372": "dolphin-d-009-handsfree-stereo-sound-built-in-mic-and-selfie-button",
+  "1796921008992": "p47-wireless-headphones-bluetooth-foldable-headset-stereo-sound-fm-radio-an",
+  "1796920948382": "apple-airpods-pro-2nd-generation-wireless-earbuds-active-noise-cancellation",
+  "1796920867969": "airpods-pro-2-wireless-earbuds-with-anc-technology-super-bass-and-bluetooth",
+  "1796920810444": "p9-wireless-bluetooth-headphones-deep-bass-sound-comfortable-fit-and-long-b",
+  "1796920740258": "air31-earbuds-wireless-crystal-transparent-bluetooth-5-3-led-display-heavy-",
+  "1796920660281": "galaxy-buds-pro-true-wireless-bluetooth-earbuds-premium-sound-and-comfortab",
+  "1796920609872": "airpods-protective-case-pro-2-pro-airpods-3-full-protective-case-with-metal",
+  "1796920553513": "samsung-galaxy-buds-3-pro-white-anc-wireless-bluetooth-earbuds-with-adaptiv",
+  "1796920466277": "m04-tws-wireless-earbuds-bluetooth-5-3-led-display-bass-sound-and-fast-char",
+  "1796920409100": "airpods-max-wireless-over-ear-headphones-active-noise-cancelling-and-spatia",
+  "1796920339451": "lelisu-ls-210-wireless-headphones-deep-bass-noise-canceling-and-long-batter",
+  "1796920260242": "lelisu-ls-212-wireless-stereo-headphones-bluetooth-headset-for-smartphones-",
+  "1796920137081": "lelisu-ls-255-bass-wireless-headphones-bluetooth-over-ear-headset-with-type",
+  "1796920035073": "lelisu-ls-257-wireless-stereo-headphones-bluetooth-5-4-over-ear-headset-wit",
+  "1796919971622": "lelisu-ls-253-wireless-headphones-bluetooth-over-ear-headset-with-type-c-ch",
+  "1796919812110": "lelisu-ls-258-wireless-stereo-headphones-bluetooth-5-4-over-ear-headset-wit"
+};
+    function productSeoSlug(product) {
+      const id = String(product && product.id || "");
+      if (LEGACY_PRODUCT_SEO_SLUGS[id]) return LEGACY_PRODUCT_SEO_SLUGS[id];
+      return String(product && product.name || "product").toLowerCase()
         .replace(/&/g, " and ").replace(/['’]/g, "")
         .normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
         .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
@@ -2242,7 +2270,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
                   <p class="text-[11px] font-semibold text-emerald-600 truncate">${p.category}</p>
                   ${p.storeName && p.storeName !== "PakMart Official" ? `<button type="button" data-store-filter="${p.storeName}" class="shrink-0 text-[10px] font-semibold text-slate-600 hover:text-emerald-700 bg-slate-100 hover:bg-emerald-50 px-1.5 py-0.5 rounded max-w-[110px] truncate" title="Visit Store">${p.storeName}</button>` : ""}
                 </div>
-                <a href="/products/${productSeoSlug(p.name)}/" data-view-id="${p.id}" class="block text-left font-bold text-sm text-slate-900 hover:text-emerald-700 line-clamp-2 mt-0.5 transition">${p.name}</a>
+                <a href="/products/${productSeoSlug(p)}/" data-view-id="${p.id}" class="block text-left font-bold text-sm text-slate-900 hover:text-emerald-700 line-clamp-2 mt-0.5 transition">${p.name}</a>
                 <div class="flex items-center gap-1 mt-1.5 text-xs text-amber-500 font-semibold">
                   <i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400"></i>
                   <span class="text-slate-700">${p.rating}</span>
