@@ -49,6 +49,8 @@
     })();
   </script>
   <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -1288,6 +1290,21 @@
                 </div>
               </div>
             </form>
+
+            <div id="adminImageCropModal" class="hidden fixed inset-0 z-[100] bg-slate-950/80 p-3 sm:p-6 flex items-center justify-center">
+              <div class="w-full max-w-3xl bg-white rounded-2xl shadow-2xl overflow-hidden">
+                <div class="flex items-center justify-between gap-3 p-4 border-b border-slate-200">
+                  <div><h3 class="font-extrabold text-slate-900">Crop Product Image</h3><p class="text-xs text-slate-500">Drag to reposition, resize the crop area, and scroll to zoom.</p></div>
+                  <button type="button" id="adminCropClose" class="w-9 h-9 rounded-full bg-slate-100 text-slate-700 text-xl">×</button>
+                </div>
+                <div class="bg-slate-100 p-2 sm:p-4" style="height:min(62vh,520px)"><img id="adminCropImage" alt="Image to crop" class="block max-w-full" style="max-height:100%;"></div>
+                <div class="flex flex-wrap justify-end gap-2 p-4 border-t border-slate-200">
+                  <button type="button" id="adminCropReset" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">Reset</button>
+                  <button type="button" id="adminCropCancel" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-semibold">Cancel</button>
+                  <button type="button" id="adminCropApply" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold">Apply Crop</button>
+                </div>
+              </div>
+            </div>
 
             <div class="overflow-x-auto border border-slate-200 rounded-xl">
               <table class="w-full text-left text-xs">
@@ -4539,7 +4556,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
         const thumbs = document.getElementById("admProdImgThumbs");
         if (admSelectedImgs.length) preview.src = admSelectedImgs[0];
         status.textContent = admSelectedImgs.length + " image" + (admSelectedImgs.length === 1 ? "" : "s") + " selected";
-        thumbs.innerHTML = admSelectedImgs.map((src, i) => `<div draggable="true" data-product-image-drag="${i}" title="Drag to rearrange" class="relative w-20 min-h-24 flex flex-col items-center gap-1 p-1 rounded-lg border border-dashed border-slate-300 bg-white cursor-grab active:cursor-grabbing select-none"><div class="relative"><img draggable="false" src="${src}" alt="Product image ${i+1}" class="w-14 h-14 object-cover rounded-lg border ${i===0?'border-emerald-500 ring-2 ring-emerald-100':'border-slate-200'}"><span class="absolute -top-1 -left-1 rounded-full bg-slate-800 text-white w-4 h-4 text-[10px] flex items-center justify-center">⠿</span></div><span class="text-[9px] font-bold ${i===0?'text-emerald-700':'text-slate-500'}">${i===0?'MAIN': 'PHOTO '+(i+1)}</span><button type="button" data-remove-product-image="${i}" aria-label="Remove image ${i+1}" class="w-6 h-6 rounded bg-red-600 text-white text-xs font-bold">×</button></div>`).join("");
+        thumbs.innerHTML = admSelectedImgs.map((src, i) => `<div draggable="true" data-product-image-drag="${i}" title="Drag to rearrange" class="relative w-20 min-h-24 flex flex-col items-center gap-1 p-1 rounded-lg border border-dashed border-slate-300 bg-white cursor-grab active:cursor-grabbing select-none"><div class="relative"><img draggable="false" src="${src}" alt="Product image ${i+1}" class="w-14 h-14 object-cover rounded-lg border ${i===0?'border-emerald-500 ring-2 ring-emerald-100':'border-slate-200'}"><span class="absolute -top-1 -left-1 rounded-full bg-slate-800 text-white w-4 h-4 text-[10px] flex items-center justify-center">⠿</span></div><span class="text-[9px] font-bold ${i===0?'text-emerald-700':'text-slate-500'}">${i===0?'MAIN': 'PHOTO '+(i+1)}</span><div class="flex gap-1"><button type="button" data-crop-product-image="${i}" aria-label="Crop image ${i+1}" class="px-2 h-6 rounded bg-indigo-600 text-white text-[10px] font-bold">Crop</button><button type="button" data-remove-product-image="${i}" aria-label="Remove image ${i+1}" class="w-6 h-6 rounded bg-red-600 text-white text-xs font-bold">×</button></div></div>`).join("");
       }
       const adminImageThumbs = document.getElementById("admProdImgThumbs");
       let admDraggingImageIndex = null;
@@ -4580,7 +4597,29 @@ create policy "Public can place orders" on orders for insert to anon with check 
         admDraggingImageIndex = null;
         renderAdminProductImageSelection();
       });
+      let adminCropper = null;
+      let adminCropTargetIndex = -1;
+      const cropModal = document.getElementById("adminImageCropModal");
+      const cropImage = document.getElementById("adminCropImage");
+      function closeAdminImageCrop() {
+        cropModal.classList.add("hidden");
+        if (adminCropper) { adminCropper.destroy(); adminCropper = null; }
+        adminCropTargetIndex = -1;
+      }
       adminImageThumbs.addEventListener("click", e => {
+        const cropBtn = e.target.closest("[data-crop-product-image]");
+        if (cropBtn) {
+          if (!window.Cropper) { showToast("Image crop tool is still loading. Please try again.", "error"); return; }
+          adminCropTargetIndex = Number(cropBtn.dataset.cropProductImage);
+          cropImage.onload = () => {
+            if (adminCropper) adminCropper.destroy();
+            adminCropper = new Cropper(cropImage, { viewMode: 1, dragMode: "move", autoCropArea: 0.85, responsive: true, background: false, guides: true, center: true, movable: true, zoomable: true, rotatable: true, scalable: false });
+          };
+          cropImage.onerror = () => showToast("Could not open this image for cropping. Try uploading the image file instead.", "error");
+          cropImage.src = admSelectedImgs[adminCropTargetIndex];
+          cropModal.classList.remove("hidden");
+          return;
+        }
         const btn = e.target.closest("[data-remove-product-image]");
         if (!btn) return;
         admSelectedImgs.splice(Number(btn.dataset.removeProductImage), 1);
@@ -4588,6 +4627,20 @@ create policy "Public can place orders" on orders for insert to anon with check 
         if (!admSelectedImgs.length) admSelectedImgs = [IMG_TECH];
         renderAdminProductImageSelection();
       });
+      document.getElementById("adminCropClose").addEventListener("click", closeAdminImageCrop);
+      document.getElementById("adminCropCancel").addEventListener("click", closeAdminImageCrop);
+      document.getElementById("adminCropReset").addEventListener("click", () => adminCropper?.reset());
+      document.getElementById("adminCropApply").addEventListener("click", () => {
+        if (!adminCropper || adminCropTargetIndex < 0) return;
+        const canvas = adminCropper.getCroppedCanvas({ maxWidth: 2400, maxHeight: 2400, imageSmoothingEnabled: true, imageSmoothingQuality: "high" });
+        if (!canvas) { showToast("Could not crop this image.", "error"); return; }
+        admSelectedImgs[adminCropTargetIndex] = canvas.toDataURL("image/jpeg", 0.92);
+        admImagesChanged = true;
+        renderAdminProductImageSelection();
+        closeAdminImageCrop();
+        showToast("Crop applied. Save Product Changes to keep it.");
+      });
+
       document.getElementById("admProdImgFile").addEventListener("change", async e => {
         const files = Array.from(e.target.files || []);
         if (!files.length) return;
