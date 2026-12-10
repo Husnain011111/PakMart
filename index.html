@@ -10,6 +10,8 @@
   <meta id="pageOgDescription" property="og:description" content="Shop electronics, fashion, home essentials and everyday deals at PakMart. Nationwide delivery across Pakistan." />
   <meta id="pageTwitterTitle" name="twitter:title" content="PakMart Pakistan | Online Shopping" />
   <meta id="pageTwitterDescription" name="twitter:description" content="Shop electronics, fashion, home essentials and everyday deals at PakMart. Nationwide delivery across Pakistan." />
+  <meta id="pageOgImage" property="og:image" content="https://kaamasaanstore.com/pakmart-logo.svg" />
+  <meta id="pageTwitterImage" name="twitter:image" content="https://kaamasaanstore.com/pakmart-logo.svg" />
   <script id="productSeoJsonLd" type="application/ld+json">{}</script>
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="theme-color" content="#1e1b4b" />
@@ -2710,23 +2712,32 @@ create policy "Public can place orders" on orders for insert to anon with check 
       setMeta("pageOgDescription", seoDescription);
       setMeta("pageTwitterTitle", seoTitle);
       setMeta("pageTwitterDescription", seoDescription);
+      const productUrl = "https://kaamasaanstore.com/#/product/" + encodeURIComponent(p.id);
+      const primaryImage = gallery.find(Boolean) || p.img || "https://kaamasaanstore.com/pakmart-logo.svg";
+      setMeta("pageOgImage", primaryImage);
+      setMeta("pageTwitterImage", primaryImage);
+      const canonicalNode = document.querySelector('link[rel="canonical"]');
+      if (canonicalNode) canonicalNode.setAttribute("href", productUrl);
+      const ogUrlNode = document.querySelector('meta[property="og:url"]');
+      if (ogUrlNode) ogUrlNode.setAttribute("content", productUrl);
       const productSeoNode = document.getElementById("productSeoJsonLd");
       if (productSeoNode) productSeoNode.textContent = JSON.stringify({
         "@context": "https://schema.org", "@type": "Product", name: p.name,
         description: seoDescription, image: gallery.filter(Boolean),
-        category: [p.category, p.subcategory].filter(Boolean).join(" > "),
+        sku: String(p.id), category: [p.category, p.subcategory].filter(Boolean).join(" > "),
         brand: { "@type": "Brand", name: "PakMart" },
-        offers: { "@type": "Offer", priceCurrency: "PKR", price: String(p.price), availability: "https://schema.org/InStock", url: "https://kaamasaanstore.com/" }
+        offers: { "@type": "Offer", priceCurrency: "PKR", price: String(p.price), availability: "https://schema.org/InStock", url: productUrl }
       });
 
       document.getElementById("pdpBreadcrumbCat").textContent = p.category;
       document.getElementById("pdpBreadcrumbName").textContent = p.name;
       document.getElementById("pdpMainImage").src = gallery[state.activeGalleryIdx];
+      document.getElementById("pdpMainImage").alt = p.name + " product image";
       document.getElementById("pdpImageCounter").textContent = `${state.activeGalleryIdx + 1} / ${gallery.length}`;
 
       document.getElementById("pdpThumbnails").innerHTML = gallery.map((src, i) => `
         <button type="button" data-pdp-thumb="${i}" class="rounded-xl overflow-hidden border-2 aspect-[4/3] transition ${i === state.activeGalleryIdx ? "border-emerald-600 ring-2 ring-emerald-200" : "border-slate-200 opacity-75 hover:opacity-100"}">
-          <img src="${src}" alt="Thumbnail ${i + 1}" class="w-full h-full object-cover" />
+          <img src="${src}" alt="${p.name} product photo ${i + 1}" loading="lazy" class="w-full h-full object-cover" />
         </button>
       `).join("");
 
