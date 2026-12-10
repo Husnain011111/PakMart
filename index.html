@@ -2656,6 +2656,8 @@ create policy "Public can place orders" on orders for insert to anon with check 
         state.activeGalleryIdx = 0;
         state.pdpQty = 1;
         state.pdpVariant = null;
+        state.pdpSelectedColour = "";
+        state.pdpSelectedSize = "";
         renderProductPage();
         try { window.location.hash = "#/product/" + productId; } catch (e) {}
       } else {
@@ -4543,6 +4545,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
         const btn = e.target.closest("[data-remove-product-image]");
         if (!btn) return;
         admSelectedImgs.splice(Number(btn.dataset.removeProductImage), 1);
+        admImagesChanged = true;
         if (!admSelectedImgs.length) admSelectedImgs = [IMG_TECH];
         renderAdminProductImageSelection();
       });
@@ -4568,6 +4571,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
         const url = e.target.value.trim();
         if (url) {
           admSelectedImgs = [url];
+          admImagesChanged = true;
           renderAdminProductImageSelection();
         }
       });
