@@ -2122,6 +2122,15 @@ create policy "Public can place orders" on orders for insert to anon with check 
       if (window.lucide) lucide.createIcons();
     }
 
+    // Stable crawlable product URLs used by storefront product-card links.
+    function productSeoSlug(name) {
+      return String(name || "product").toLowerCase()
+        .replace(/&/g, " and ").replace(/['’]/g, "")
+        .normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+        .slice(0, 80);
+    }
+
     // Render Product Catalog
     function renderProducts() {
       let list = PRODUCTS.slice();
@@ -2233,7 +2242,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
                   <p class="text-[11px] font-semibold text-emerald-600 truncate">${p.category}</p>
                   ${p.storeName && p.storeName !== "PakMart Official" ? `<button type="button" data-store-filter="${p.storeName}" class="shrink-0 text-[10px] font-semibold text-slate-600 hover:text-emerald-700 bg-slate-100 hover:bg-emerald-50 px-1.5 py-0.5 rounded max-w-[110px] truncate" title="Visit Store">${p.storeName}</button>` : ""}
                 </div>
-                <button type="button" data-view-id="${p.id}" class="text-left font-bold text-sm text-slate-900 hover:text-emerald-700 line-clamp-2 mt-0.5 transition">${p.name}</button>
+                <a href="/products/${productSeoSlug(p.name)}/" data-view-id="${p.id}" class="block text-left font-bold text-sm text-slate-900 hover:text-emerald-700 line-clamp-2 mt-0.5 transition">${p.name}</a>
                 <div class="flex items-center gap-1 mt-1.5 text-xs text-amber-500 font-semibold">
                   <i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400"></i>
                   <span class="text-slate-700">${p.rating}</span>
@@ -3834,6 +3843,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
         }
         const viewBtn = e.target.closest("[data-view-id]");
         if (viewBtn) {
+          if (viewBtn.tagName === "A") e.preventDefault();
           openProductModal(Number(viewBtn.dataset.viewId));
           return;
         }
