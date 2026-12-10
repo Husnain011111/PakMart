@@ -4,7 +4,13 @@
   <link rel="icon" type="image/jpeg" href="/favicon.png.jpg">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Shop electronics, fashion, beauty, home and everyday essentials online at PakMart Pakistan. Browse products and order with ease." />
+  <meta id="pageMetaDescription" name="description" content="Shop electronics, fashion, beauty, home and everyday essentials online at PakMart Pakistan. Browse products and order with ease." />
+  <meta id="pageMetaKeywords" name="keywords" content="PakMart Pakistan, online shopping Pakistan, fashion, electronics, home essentials" />
+  <meta id="pageOgTitle" property="og:title" content="PakMart Pakistan | Online Shopping & Nationwide Delivery" />
+  <meta id="pageOgDescription" property="og:description" content="Shop electronics, fashion, home essentials and everyday deals at PakMart. Nationwide delivery across Pakistan." />
+  <meta id="pageTwitterTitle" name="twitter:title" content="PakMart Pakistan | Online Shopping" />
+  <meta id="pageTwitterDescription" name="twitter:description" content="Shop electronics, fashion, home essentials and everyday deals at PakMart. Nationwide delivery across Pakistan." />
+  <script id="productSeoJsonLd" type="application/ld+json">{}</script>
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="theme-color" content="#1e1b4b" />
   <link rel="canonical" href="https://kaamasaanstore.com/" />
@@ -2692,6 +2698,26 @@ create policy "Public can place orders" on orders for insert to anon with check 
       if (!p) return;
       const gallery = (p.images && p.images.length) ? p.images : [p.img];
       if (state.activeGalleryIdx >= gallery.length) state.activeGalleryIdx = 0;
+
+      // Update search/social metadata and Product structured data for the active product.
+      const seoTitle = p.seoTitle || (p.name + " | PakMart Pakistan");
+      const seoDescription = p.seoDescription || p.desc || ("Shop " + p.name + " online at PakMart Pakistan.");
+      document.title = seoTitle;
+      const setMeta = (id, value) => { const el = document.getElementById(id); if (el) el.setAttribute("content", value); };
+      setMeta("pageMetaDescription", seoDescription);
+      setMeta("pageMetaKeywords", Array.isArray(p.seoKeywords) ? p.seoKeywords.join(", ") : [p.name, p.category, p.subcategory, "PakMart Pakistan"].filter(Boolean).join(", "));
+      setMeta("pageOgTitle", seoTitle);
+      setMeta("pageOgDescription", seoDescription);
+      setMeta("pageTwitterTitle", seoTitle);
+      setMeta("pageTwitterDescription", seoDescription);
+      const productSeoNode = document.getElementById("productSeoJsonLd");
+      if (productSeoNode) productSeoNode.textContent = JSON.stringify({
+        "@context": "https://schema.org", "@type": "Product", name: p.name,
+        description: seoDescription, image: gallery.filter(Boolean),
+        category: [p.category, p.subcategory].filter(Boolean).join(" > "),
+        brand: { "@type": "Brand", name: "PakMart" },
+        offers: { "@type": "Offer", priceCurrency: "PKR", price: String(p.price), availability: "https://schema.org/InStock", url: "https://kaamasaanstore.com/" }
+      });
 
       document.getElementById("pdpBreadcrumbCat").textContent = p.category;
       document.getElementById("pdpBreadcrumbName").textContent = p.name;
