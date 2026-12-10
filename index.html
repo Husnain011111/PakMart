@@ -4539,19 +4539,48 @@ create policy "Public can place orders" on orders for insert to anon with check 
         const thumbs = document.getElementById("admProdImgThumbs");
         if (admSelectedImgs.length) preview.src = admSelectedImgs[0];
         status.textContent = admSelectedImgs.length + " image" + (admSelectedImgs.length === 1 ? "" : "s") + " selected";
-        thumbs.innerHTML = admSelectedImgs.map((src, i) => `<div class="relative w-16 h-20 flex flex-col items-center gap-1"><img src="${src}" alt="Product image ${i+1}" class="w-12 h-12 object-cover rounded-lg border ${i===0?'border-emerald-500 ring-2 ring-emerald-100':'border-slate-200'}"><span class="text-[9px] font-bold ${i===0?'text-emerald-700':'text-slate-500'}">${i===0?'MAIN': 'PHOTO '+(i+1)}</span><div class="flex gap-1"><button type="button" data-move-product-image="${i}" data-direction="-1" ${i===0?'disabled':''} aria-label="Move image left" class="w-5 h-5 rounded bg-slate-200 text-slate-700 text-xs disabled:opacity-30">←</button><button type="button" data-move-product-image="${i}" data-direction="1" ${i===admSelectedImgs.length-1?'disabled':''} aria-label="Move image right" class="w-5 h-5 rounded bg-slate-200 text-slate-700 text-xs disabled:opacity-30">→</button><button type="button" data-remove-product-image="${i}" aria-label="Remove image ${i+1}" class="w-5 h-5 rounded bg-red-600 text-white text-xs font-bold">×</button></div></div>`).join("");
+        thumbs.innerHTML = admSelectedImgs.map((src, i) => `<div draggable="true" data-product-image-drag="${i}" title="Drag to rearrange" class="relative w-20 min-h-24 flex flex-col items-center gap-1 p-1 rounded-lg border border-dashed border-slate-300 bg-white cursor-grab active:cursor-grabbing select-none"><div class="relative"><img draggable="false" src="${src}" alt="Product image ${i+1}" class="w-14 h-14 object-cover rounded-lg border ${i===0?'border-emerald-500 ring-2 ring-emerald-100':'border-slate-200'}"><span class="absolute -top-1 -left-1 rounded-full bg-slate-800 text-white w-4 h-4 text-[10px] flex items-center justify-center">⠿</span></div><span class="text-[9px] font-bold ${i===0?'text-emerald-700':'text-slate-500'}">${i===0?'MAIN': 'PHOTO '+(i+1)}</span><button type="button" data-remove-product-image="${i}" aria-label="Remove image ${i+1}" class="w-6 h-6 rounded bg-red-600 text-white text-xs font-bold">×</button></div>`).join("");
       }
-      document.getElementById("admProdImgThumbs").addEventListener("click", e => {
-        const moveBtn = e.target.closest("[data-move-product-image]");
-        if (moveBtn) {
-          const index = Number(moveBtn.dataset.moveProductImage);
-          const next = index + Number(moveBtn.dataset.direction);
-          if (next < 0 || next >= admSelectedImgs.length) return;
-          [admSelectedImgs[index], admSelectedImgs[next]] = [admSelectedImgs[next], admSelectedImgs[index]];
+      const adminImageThumbs = document.getElementById("admProdImgThumbs");
+      let admDraggingImageIndex = null;
+      adminImageThumbs.addEventListener("dragstart", e => {
+        const tile = e.target.closest("[data-product-image-drag]");
+        if (!tile) return;
+        admDraggingImageIndex = Number(tile.dataset.productImageDrag);
+        tile.classList.add("opacity-40");
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", String(admDraggingImageIndex));
+      });
+      adminImageThumbs.addEventListener("dragover", e => {
+        const tile = e.target.closest("[data-product-image-drag]");
+        if (!tile || admDraggingImageIndex === null) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        tile.classList.add("ring-2", "ring-emerald-400");
+      });
+      adminImageThumbs.addEventListener("dragleave", e => {
+        const tile = e.target.closest("[data-product-image-drag]");
+        if (tile && !tile.contains(e.relatedTarget)) tile.classList.remove("ring-2", "ring-emerald-400");
+      });
+      adminImageThumbs.addEventListener("drop", e => {
+        const tile = e.target.closest("[data-product-image-drag]");
+        if (!tile || admDraggingImageIndex === null) return;
+        e.preventDefault();
+        const from = admDraggingImageIndex;
+        const to = Number(tile.dataset.productImageDrag);
+        if (from !== to && admSelectedImgs[from] !== undefined && admSelectedImgs[to] !== undefined) {
+          const [moved] = admSelectedImgs.splice(from, 1);
+          admSelectedImgs.splice(to, 0, moved);
           admImagesChanged = true;
-          renderAdminProductImageSelection();
-          return;
         }
+        admDraggingImageIndex = null;
+        renderAdminProductImageSelection();
+      });
+      adminImageThumbs.addEventListener("dragend", () => {
+        admDraggingImageIndex = null;
+        renderAdminProductImageSelection();
+      });
+      adminImageThumbs.addEventListener("click", e => {
         const btn = e.target.closest("[data-remove-product-image]");
         if (!btn) return;
         admSelectedImgs.splice(Number(btn.dataset.removeProductImage), 1);
