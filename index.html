@@ -1263,6 +1263,10 @@
                     <input id="admProdImgFile" type="file" accept="image/*" multiple class="hidden" />
                   </label>
                   <p id="admProdImgStatus" class="text-[10px] text-slate-500 mt-1">1 default image selected</p>
+                  <div class="mt-2 flex flex-wrap items-center gap-3">
+                    <label class="inline-flex items-center gap-2 text-[11px] font-semibold text-slate-700"><input type="checkbox" id="admSelectAllImages" checked class="rounded border-slate-300"> Select all images</label>
+                    <span id="admImageSelectionCount" class="text-[10px] text-slate-500">All images selected</span>
+                  </div>
                   <div class="mt-2 flex flex-wrap items-center gap-2">
                     <button type="button" id="admOptimizeImages" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">Optimize selected images</button>
                     <span class="text-[10px] text-slate-500">WebP · target 3–5 KB where practical</span>
@@ -4561,6 +4565,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
       });
 
       let admSelectedImgs = [IMG_TECH];
+      let admSelectedImageIndexes = [0];
       let admImagesChanged = false;
       let admEditingProductId = null;
       function resetAdminProductForm() {
@@ -4572,6 +4577,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
         document.getElementById("admProdImgFile").value = "";
         document.getElementById("admProdImgUrl").value = "";
         admSelectedImgs = [IMG_TECH];
+        admSelectedImageIndexes = [0];
         renderAdminProductImageSelection();
         document.getElementById("admProductSubmitBtn").textContent = "+ Add Product";
         document.getElementById("admCancelEdit").classList.add("hidden");
@@ -4592,6 +4598,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
         document.getElementById("admEnableSizes").checked = !!p.enableSizes;
         document.getElementById("admProdSizes").value = (p.sizes || []).join(", ");
         admSelectedImgs = Array.isArray(p.images) && p.images.length ? [...p.images] : [p.img || IMG_TECH];
+        admSelectedImageIndexes = admSelectedImgs.map((_, i) => i);
         renderAdminProductImageSelection();
         document.getElementById("admProductSubmitBtn").textContent = "Save Product Changes";
         document.getElementById("admCancelEdit").classList.remove("hidden");
@@ -4614,10 +4621,30 @@ create policy "Public can place orders" on orders for insert to anon with check 
         const preview = document.getElementById("admProdImgPreview");
         const status = document.getElementById("admProdImgStatus");
         const thumbs = document.getElementById("admProdImgThumbs");
+        if (admSelectedImageIndexes.length !== admSelectedImgs.length) admSelectedImageIndexes = admSelectedImgs.map((_, i) => i);
         if (admSelectedImgs.length) preview.src = admSelectedImgs[0];
-        status.textContent = admSelectedImgs.length + " image" + (admSelectedImgs.length === 1 ? "" : "s") + " selected";
-        thumbs.innerHTML = admSelectedImgs.map((src, i) => `<div draggable="true" data-product-image-drag="${i}" title="Drag to rearrange" class="relative w-20 min-h-24 flex flex-col items-center gap-1 p-1 rounded-lg border border-dashed border-slate-300 bg-white cursor-grab active:cursor-grabbing select-none"><div class="relative"><img draggable="false" src="${src}" alt="Product image ${i+1}" class="w-14 h-14 object-cover rounded-lg border ${i===0?'border-emerald-500 ring-2 ring-emerald-100':'border-slate-200'}"><span class="absolute -top-1 -left-1 rounded-full bg-slate-800 text-white w-4 h-4 text-[10px] flex items-center justify-center">⠿</span></div><span class="text-[9px] font-bold ${i===0?'text-emerald-700':'text-slate-500'}">${i===0?'MAIN': 'PHOTO '+(i+1)}</span><div class="flex gap-1"><button type="button" data-crop-product-image="${i}" aria-label="Crop image ${i+1}" class="px-2 h-6 rounded bg-indigo-600 text-white text-[10px] font-bold">Crop</button><button type="button" data-remove-product-image="${i}" aria-label="Remove image ${i+1}" class="w-6 h-6 rounded bg-red-600 text-white text-xs font-bold">×</button></div></div>`).join("");
+        status.textContent = admSelectedImgs.length + " image" + (admSelectedImgs.length === 1 ? "" : "s") + " uploaded";
+        const allSelected = admSelectedImgs.length > 0 && admSelectedImageIndexes.length === admSelectedImgs.length;
+        const selectAll = document.getElementById("admSelectAllImages");
+        if (selectAll) { selectAll.checked = allSelected; selectAll.indeterminate = admSelectedImageIndexes.length > 0 && !allSelected; }
+        const selectionCount = document.getElementById("admImageSelectionCount");
+        if (selectionCount) selectionCount.textContent = admSelectedImageIndexes.length + " of " + admSelectedImgs.length + " selected";
+        thumbs.innerHTML = admSelectedImgs.map((src, i) => `<div draggable="true" data-product-image-drag="${i}" title="Drag to rearrange" class="relative w-20 min-h-28 flex flex-col items-center gap-1 p-1 rounded-lg border border-dashed border-slate-300 bg-white cursor-grab active:cursor-grabbing select-none"><label class="inline-flex items-center gap-1 text-[9px] font-semibold text-slate-700"><input type="checkbox" data-select-product-image="${i}" ${admSelectedImageIndexes.includes(i) ? "checked" : ""} class="rounded border-slate-300"> Select</label><div class="relative"><img draggable="false" src="${src}" alt="Product image ${i+1}" class="w-14 h-14 object-cover rounded-lg border ${i===0?'border-emerald-500 ring-2 ring-emerald-100':'border-slate-200'}"><span class="absolute -top-1 -left-1 rounded-full bg-slate-800 text-white w-4 h-4 text-[10px] flex items-center justify-center">⠿</span></div><span class="text-[9px] font-bold ${i===0?'text-emerald-700':'text-slate-500'}">${i===0?'MAIN': 'PHOTO '+(i+1)}</span><div class="flex gap-1"><button type="button" data-crop-product-image="${i}" aria-label="Crop image ${i+1}" class="px-2 h-6 rounded bg-indigo-600 text-white text-[10px] font-bold">Crop</button><button type="button" data-remove-product-image="${i}" aria-label="Remove image ${i+1}" class="w-6 h-6 rounded bg-red-600 text-white text-xs font-bold">×</button></div></div>`).join("");
       }
+      document.getElementById("admSelectAllImages").addEventListener("change", e => {
+        admSelectedImageIndexes = e.target.checked ? admSelectedImgs.map((_, i) => i) : [];
+        renderAdminProductImageSelection();
+      });
+      document.getElementById("admProdImgThumbs").addEventListener("change", e => {
+        const checkbox = e.target.closest("[data-select-product-image]");
+        if (!checkbox) return;
+        const index = Number(checkbox.dataset.selectProductImage);
+        admSelectedImageIndexes = checkbox.checked
+          ? [...new Set([...admSelectedImageIndexes, index])].sort((a, b) => a - b)
+          : admSelectedImageIndexes.filter(i => i !== index);
+        renderAdminProductImageSelection();
+      });
+
       async function optimizeAdminImageDataUrl(dataUrl, maxBytes = 5 * 1024) {
         if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) {
           throw new Error("Select uploaded image files first. Remote image URLs cannot be optimized here.");
@@ -4663,24 +4690,26 @@ create policy "Public can place orders" on orders for insert to anon with check 
       document.getElementById("admOptimizeImages").addEventListener("click", async () => {
         const button = document.getElementById("admOptimizeImages");
         const status = document.getElementById("admOptimizeStatus");
-        const originals = [...admSelectedImgs];
-        if (!originals.length) { showToast("Select product images first.", "error"); return; }
+        const selectedIndexes = [...admSelectedImageIndexes].sort((a, b) => a - b);
+        const originals = selectedIndexes.map(i => admSelectedImgs[i]);
+        if (!originals.length) { showToast("Select one or more images first.", "error"); return; }
         button.disabled = true; button.textContent = "Optimizing…";
         let totalBefore = 0, totalAfter = 0, misses = 0;
         try {
-          const optimized = [];
+          const optimized = [...admSelectedImgs];
           for (let i = 0; i < originals.length; i++) {
             const result = await optimizeAdminImageDataUrl(originals[i]);
-            optimized.push(result.dataUrl);
+            optimized[selectedIndexes[i]] = result.dataUrl;
             totalAfter += result.bytes;
             if (!result.reachedTarget) misses++;
             status.textContent = `Optimized ${i + 1}/${originals.length} images… ${(result.bytes / 1024).toFixed(1)} KB`;
           }
           admSelectedImgs = optimized;
+          admSelectedImageIndexes = selectedIndexes;
           admImagesChanged = true;
           document.getElementById("admProdImgUrl").value = "";
           renderAdminProductImageSelection();
-          status.textContent = `Done: ${(totalAfter / 1024).toFixed(1)} KB total across ${optimized.length} images.${misses ? " Some detailed images could not reach 5 KB without excessive quality loss." : " All images reached 5 KB or less."}`;
+          status.textContent = `Done: ${(totalAfter / 1024).toFixed(1)} KB total across ${originals.length} optimized images.${misses ? " Some detailed images could not reach 5 KB without excessive quality loss." : " All selected images reached 5 KB or less."}`;
           showToast("Image optimization complete. Save the product to keep changes.");
         } catch (err) {
           console.error("Image optimization failed", err);
@@ -4805,6 +4834,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
         });
         try {
           admSelectedImgs = await Promise.all(files.map(readFile));
+          admSelectedImageIndexes = admSelectedImgs.map((_, i) => i);
           admImagesChanged = true;
           document.getElementById("admProdImgUrl").value = "";
           renderAdminProductImageSelection();
@@ -4816,6 +4846,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
         const url = e.target.value.trim();
         if (url) {
           admSelectedImgs = [url];
+          admSelectedImageIndexes = [0];
           admImagesChanged = true;
           renderAdminProductImageSelection();
         }
