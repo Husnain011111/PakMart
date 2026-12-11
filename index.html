@@ -1161,6 +1161,7 @@
           <button type="button" data-admin-tab="history" class="admin-tab-btn shrink-0 px-3.5 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900">Activity History</button>
           <button type="button" data-admin-tab="theme" class="admin-tab-btn shrink-0 px-3.5 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900">Theme Options</button>
           <button type="button" data-admin-tab="supabase" class="admin-tab-btn shrink-0 px-3.5 py-2 text-xs font-semibold border-b-2 border-transparent text-emerald-700 hover:text-emerald-900">Supabase DB</button>
+          <button type="button" data-admin-tab="imageoptimizer" class="admin-tab-btn shrink-0 px-3.5 py-2 text-xs font-semibold border-b-2 border-transparent text-indigo-700 hover:text-indigo-900">Image Optimizer</button>
         </div>
 
         <div class="p-4 sm:p-6 overflow-y-auto flex-1 space-y-6">
@@ -1491,6 +1492,28 @@ create policy "Public can place orders" on orders for insert to anon with check 
 -- Never add public SELECT access to orders: it contains customer names, phone numbers and addresses.</pre>
                 <p class="mt-2 text-slate-500">Customers can place orders but cannot read them back. To skip entering keys by hand, fill in <code>SUPABASE_CONFIG</code> near the top of the page script.</p>
               </details>
+            </div>
+          </div>
+
+          <!-- Global Website Image Optimizer -->
+          <div id="adminTabImageoptimizer" class="hidden space-y-5">
+            <div class="p-5 rounded-2xl border border-indigo-200 bg-indigo-50/50 space-y-3">
+              <h3 class="text-base font-extrabold text-slate-900">Website-wide Image Optimizer</h3>
+              <p class="text-xs text-slate-600">Scans every image stored in the PakMart product image bucket, including images not currently shown in the product list. Optimizes and replaces files at their existing paths so product links remain unchanged.</p>
+              <div class="flex flex-wrap gap-2">
+                <button id="pakmartScanAllImages" type="button" class="px-4 py-2 rounded-xl bg-white border border-indigo-200 text-indigo-800 text-xs font-bold">Scan all website images</button>
+                <button id="pakmartOptimizeAllImages" type="button" disabled class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold disabled:opacity-40">Optimize every image</button>
+              </div>
+              <p class="text-[11px] text-slate-600">Target: 3–5 KB per image where practical. Detailed photos may need more than 5 KB to avoid visible quality loss. Originals are replaced only when you run the optimizer.</p>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div class="p-3 rounded-xl bg-white border border-slate-200"><p class="text-[10px] text-slate-500">Images found</p><p id="pakmartImageTotal" class="text-xl font-extrabold">—</p></div>
+                <div class="p-3 rounded-xl bg-white border border-slate-200"><p class="text-[10px] text-slate-500">Optimized</p><p id="pakmartImageDone" class="text-xl font-extrabold">0</p></div>
+                <div class="p-3 rounded-xl bg-white border border-slate-200"><p class="text-[10px] text-slate-500">Original size</p><p id="pakmartImageBefore" class="text-xl font-extrabold">—</p></div>
+                <div class="p-3 rounded-xl bg-white border border-slate-200"><p class="text-[10px] text-slate-500">New size</p><p id="pakmartImageAfter" class="text-xl font-extrabold">—</p></div>
+              </div>
+              <p id="pakmartImageOptimizerStatus" class="text-xs font-semibold text-slate-700" aria-live="polite">Scan the bucket to find all website images.</p>
+              <div class="h-2 rounded-full bg-slate-200 overflow-hidden"><div id="pakmartImageOptimizerProgress" class="h-full bg-indigo-600" style="width:0%"></div></div>
+              <div id="pakmartImageOptimizerLog" class="max-h-64 overflow-y-auto bg-white border border-slate-200 rounded-xl p-3 text-[11px] space-y-1"><p class="text-slate-400">No scan performed yet.</p></div>
             </div>
           </div>
 
@@ -4538,10 +4561,96 @@ create policy "Public can place orders" on orders for insert to anon with check 
           document.getElementById("adminTabDeals").classList.toggle("hidden", tab !== "deals");
           document.getElementById("adminTabTheme").classList.toggle("hidden", tab !== "theme");
           document.getElementById("adminTabSupabase")?.classList.toggle("hidden", tab !== "supabase");
+          document.getElementById("adminTabImageoptimizer")?.classList.toggle("hidden", tab !== "imageoptimizer");
         });
       });
 
-      applyTheme(state.theme, false);
+      // Global image optimizer: scan every folder in the product image bucket.
+      const pakmartImageBucket = "pakmart-product-images";
+      let pakmartAllImageFiles = [];
+      const pakmartImageExts = /\\.(jpe?g|png|webp|gif|bmp|avif)$/i;
+      async function pakmartListAllImages(prefix = "") {
+        const { data, error } = await state.supabaseClient.storage.from(pakmartImageBucket).list(prefix, { limit: 1000, offset: 0, sortBy: { column: "name", order: "asc" } });
+        if (error) throw error;
+        const files = [];
+        for (const item of (data || [])) {
+          const path = prefix ? prefix + "/" + item.name : item.name;
+          if (item.id === null) files.push(...await pakmartListAllImages(path));
+          else if (pakmartImageExts.test(item.name) && !item.name.startsWith(".")) files.push({ path, name: item.name, metadata: item.metadata || {} });
+        }
+        return files;
+      }
+      function pakmartFormatKB(n) { return (n / 1024).toFixed(1) + " KB"; }
+      async function pakmartOptimizeBlob(blob, target = 5 * 1024) {
+        const bitmap = await createImageBitmap(blob);
+        let w = bitmap.width, h = bitmap.height;
+        const max = 1400;
+        if (Math.max(w,h) > max) { const scale=max/Math.max(w,h); w=Math.round(w*scale); h=Math.round(h*scale); }
+        const canvas=document.createElement("canvas"), ctx=canvas.getContext("2d",{alpha:false});
+        let best=null;
+        for(let pass=0;pass<10;pass++){
+          canvas.width=Math.max(48,w); canvas.height=Math.max(48,h);
+          ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+          for(const q of [0.86,0.76,0.66,0.56,0.46,0.36,0.28,0.20,0.14]){
+            const out=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",q));
+            if(out && (!best || out.size<best.size)) best=out;
+            if(out && out.size<=target){bitmap.close();return out;}
+          }
+          w*=0.84;h*=0.84;
+        }
+        bitmap.close();
+        return best;
+      }
+      document.getElementById("pakmartScanAllImages").addEventListener("click", async () => {
+        const status=document.getElementById("pakmartImageOptimizerStatus");
+        const log=document.getElementById("pakmartImageOptimizerLog");
+        const run=document.getElementById("pakmartOptimizeAllImages");
+        try{
+          if(!state.supabaseClient) throw new Error("Supabase is not connected. Sign in as admin and try again.");
+          status.textContent="Scanning all folders in product image storage…";run.disabled=true;log.innerHTML="";
+          pakmartAllImageFiles=await pakmartListAllImages();
+          document.getElementById("pakmartImageTotal").textContent=pakmartAllImageFiles.length;
+          document.getElementById("pakmartImageDone").textContent="0";
+          status.textContent=pakmartAllImageFiles.length+" images found. Review the count, then optimize all.";
+          log.textContent=pakmartAllImageFiles.map(f=>f.path).join("\\n") || "No images found.";
+          run.disabled=pakmartAllImageFiles.length===0;
+        }catch(e){status.textContent="Scan failed: "+e.message;showToast(status.textContent,"error");}
+      });
+      document.getElementById("pakmartOptimizeAllImages").addEventListener("click", async () => {
+        if(!pakmartAllImageFiles.length)return;
+        if(!confirm("This will replace every image in the product image bucket. Existing image paths will be kept, but files may be converted to WebP. Continue?"))return;
+        const btn=document.getElementById("pakmartOptimizeAllImages"),status=document.getElementById("pakmartImageOptimizerStatus"),log=document.getElementById("pakmartImageOptimizerLog");
+        let done=0,before=0,after=0,failed=0;
+        btn.disabled=true;
+        for(const file of pakmartAllImageFiles){
+          try{
+            const {data,error}=await state.supabaseClient.storage.from(pakmartImageBucket).download(file.path);
+            if(error)throw error;
+            before+=data.size;
+            const optimized=await pakmartOptimizeBlob(data);
+            if(!optimized)throw new Error("Image encoder failed");
+            const ext=file.path.split(".").pop().toLowerCase();
+            const outputPath=file.path.replace(/\\.[^.]+$/, ".webp");
+            const {error:uploadError}=await state.supabaseClient.storage.from(pakmartImageBucket).upload(outputPath,optimized,{upsert:true,contentType:"image/webp",cacheControl:"31536000"});
+            if(uploadError)throw uploadError;
+            if(outputPath!==file.path){
+              const {error:removeError}=await state.supabaseClient.storage.from(pakmartImageBucket).remove([file.path]);
+              if(removeError)throw removeError;
+            }
+            after+=optimized.size;done++;
+            log.insertAdjacentHTML("afterbegin",'<p class="text-emerald-700">✓ '+escapeHTML(file.path)+' → '+pakmartFormatKB(optimized.size)+'</p>');
+          }catch(e){failed++;log.insertAdjacentHTML("afterbegin",'<p class="text-red-600">✕ '+escapeHTML(file.path)+': '+escapeHTML(e.message)+'</p>');}
+          document.getElementById("pakmartImageDone").textContent=done;
+          document.getElementById("pakmartImageBefore").textContent=pakmartFormatKB(before);
+          document.getElementById("pakmartImageAfter").textContent=pakmartFormatKB(after);
+          document.getElementById("pakmartImageOptimizerProgress").style.width=Math.round((done+failed)/pakmartAllImageFiles.length*100)+"%";
+          status.textContent="Processed "+(done+failed)+" / "+pakmartAllImageFiles.length+" images. "+failed+" failed.";
+        }
+        status.textContent="Finished. "+done+" optimized; "+failed+" failed. Check products whose original image URLs used non-WebP extensions.";
+        btn.disabled=false;
+      });
+
+            applyTheme(state.theme, false);
 
       document.getElementById("adminThemeGrid").addEventListener("click", e => {
         const btn = e.target.closest("[data-select-theme]");
