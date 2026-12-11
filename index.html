@@ -4565,22 +4565,33 @@ create policy "Public can place orders" on orders for insert to anon with check 
         });
       });
 
-      // Global image optimizer: PakMart product images are stored directly under products/.
+      // Global image optimizer: recursively scan every image object in the product bucket.
       const pakmartImageBucket = "pakmart-product-images";
       let pakmartAllImageFiles = [];
-      const pakmartImageExts = /\\.(jpe?g|png|webp|bmp|avif)$/i;
+      const pakmartImageExts = /\.(jpe?g|png|webp|bmp|avif)$/i;
       async function pakmartListAllImages() {
         const files = [];
         const pageSize = 1000;
-        for (let offset = 0; ; offset += pageSize) {
-          const { data, error } = await state.supabaseClient.storage.from(pakmartImageBucket).list("products", {
-            limit: pageSize, offset, sortBy: { column: "name", order: "asc" }
-          });
-          if (error) throw error;
-          const page = (data || []).filter(item => item.name && !item.name.startsWith(".") && pakmartImageExts.test(item.name) && item.id);
-          files.push(...page.map(item => ({ path: "products/" + item.name, name: item.name, metadata: item.metadata || {} })));
-          if (!data || data.length < pageSize) break;
+        async function walkFolder(prefix) {
+          for (let offset = 0; ; offset += pageSize) {
+            const { data, error } = await state.supabaseClient.storage.from(pakmartImageBucket).list(prefix, {
+              limit: pageSize, offset, sortBy: { column: "name", order: "asc" }
+            });
+            if (error) throw error;
+            for (const item of (data || [])) {
+              if (!item.name || item.name.startsWith(".")) continue;
+              const path = prefix ? prefix + "/" + item.name : item.name;
+              // Supabase Storage folder entries have a null id; actual objects have an id.
+              if (item.id === null) {
+                await walkFolder(path);
+              } else if (item.id !== undefined && pakmartImageExts.test(item.name)) {
+                files.push({ path, name: item.name, metadata: item.metadata || {} });
+              }
+            }
+            if (!data || data.length < pageSize) break;
+          }
         }
+        await walkFolder("products");
         return files;
       }
       function pakmartFormatKB(n) { return (n / 1024).toFixed(1) + " KB"; }
