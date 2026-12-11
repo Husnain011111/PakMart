@@ -1933,6 +1933,10 @@ create policy "Public can place orders" on orders for insert to anon with check 
       renderThemeSelector();
     }
 
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    }
+
     function logHistory(type, actor, detail) {
       const now = new Date();
       const time = now.toLocaleTimeString("en-PK", { hour: "2-digit", minute: "2-digit" });
@@ -1959,10 +1963,10 @@ create policy "Public can place orders" on orders for insert to anon with check 
       };
       tbody.innerHTML = rows.map(h => `
         <tr class="hover:bg-slate-50">
-          <td class="p-3 text-slate-500 whitespace-nowrap">${h.time}</td>
-          <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeMap[h.type] || "bg-slate-100 text-slate-700"}">${h.type}</span></td>
-          <td class="p-3 font-semibold text-slate-700">${h.actor}</td>
-          <td class="p-3 text-slate-800">${h.detail}</td>
+          <td class="p-3 text-slate-500 whitespace-nowrap">${escapeHTML(h.time)}</td>
+          <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeMap[h.type] || "bg-slate-100 text-slate-700"}">${escapeHTML(h.type)}</span></td>
+          <td class="p-3 font-semibold text-slate-700">${escapeHTML(h.actor)}</td>
+          <td class="p-3 text-slate-800">${escapeHTML(h.detail)}</td>
         </tr>
       `).join("");
     }
@@ -2040,7 +2044,12 @@ create policy "Public can place orders" on orders for insert to anon with check 
       const toast = document.createElement("div");
       const bg = type === "error" ? "bg-rose-600" : "bg-slate-900";
       toast.className = `animate-toast pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl ${bg} text-white text-xs font-semibold shadow-xl max-w-xs`;
-      toast.innerHTML = `<i data-lucide="${type === "error" ? "alert-circle" : "check-circle-2"}" class="w-4 h-4 text-emerald-400 shrink-0"></i><span>${msg}</span>`;
+      const icon = document.createElement("i");
+      icon.setAttribute("data-lucide", type === "error" ? "alert-circle" : "check-circle-2");
+      icon.className = "w-4 h-4 text-emerald-400 shrink-0";
+      const message = document.createElement("span");
+      message.textContent = String(msg ?? "");
+      toast.append(icon, message);
       container.appendChild(toast);
       if (window.lucide) lucide.createIcons({ nodes: [toast] });
       setTimeout(() => toast.remove(), 3000);
@@ -3408,7 +3417,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
         document.getElementById("rcptItemsList").innerHTML = items.length ? items.map(it => `
           <div class="py-2 flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <p class="font-bold text-slate-900 truncate">${it.name}</p>
+              <p class="font-bold text-slate-900 truncate">${escapeHTML(it.name)}</p>
               <p class="text-[11px] text-slate-500">${it.qty} × ${fmtPKR(it.unit_price)}</p>
             </div>
             <span class="font-extrabold text-slate-900 shrink-0">${fmtPKR(it.line_total)}</span>
