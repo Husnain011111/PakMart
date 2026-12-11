@@ -1499,7 +1499,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
           <div id="adminTabImageoptimizer" class="hidden space-y-5">
             <div class="p-5 rounded-2xl border border-indigo-200 bg-indigo-50/50 space-y-3">
               <h3 class="text-base font-extrabold text-slate-900">Website-wide Image Optimizer</h3>
-              <p class="text-xs text-slate-600">Scans every image stored in the PakMart product image bucket, including images not currently shown in the product list. Optimizes and replaces files at their existing paths so product links remain unchanged.</p>
+              <p class="text-xs text-slate-600">Scans the products/ folder in PakMart image storage (including images not currently shown in the product list). Optimizes files in place so all product image URLs remain unchanged. Animated GIFs are skipped.</p>
               <div class="flex flex-wrap gap-2">
                 <button id="pakmartScanAllImages" type="button" class="px-4 py-2 rounded-xl bg-white border border-indigo-200 text-indigo-800 text-xs font-bold">Scan all website images</button>
                 <button id="pakmartOptimizeAllImages" type="button" disabled class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold disabled:opacity-40">Optimize every image</button>
@@ -4565,18 +4565,21 @@ create policy "Public can place orders" on orders for insert to anon with check 
         });
       });
 
-      // Global image optimizer: scan every folder in the product image bucket.
+      // Global image optimizer: PakMart product images are stored directly under products/.
       const pakmartImageBucket = "pakmart-product-images";
       let pakmartAllImageFiles = [];
-      const pakmartImageExts = /\\.(jpe?g|png|webp|gif|bmp|avif)$/i;
-      async function pakmartListAllImages(prefix = "") {
-        const { data, error } = await state.supabaseClient.storage.from(pakmartImageBucket).list(prefix, { limit: 1000, offset: 0, sortBy: { column: "name", order: "asc" } });
-        if (error) throw error;
+      const pakmartImageExts = /\\.(jpe?g|png|webp|bmp|avif)$/i;
+      async function pakmartListAllImages() {
         const files = [];
-        for (const item of (data || [])) {
-          const path = prefix ? prefix + "/" + item.name : item.name;
-          if (item.id === null) files.push(...await pakmartListAllImages(path));
-          else if (pakmartImageExts.test(item.name) && !item.name.startsWith(".")) files.push({ path, name: item.name, metadata: item.metadata || {} });
+        const pageSize = 1000;
+        for (let offset = 0; ; offset += pageSize) {
+          const { data, error } = await state.supabaseClient.storage.from(pakmartImageBucket).list("products", {
+            limit: pageSize, offset, sortBy: { column: "name", order: "asc" }
+          });
+          if (error) throw error;
+          const page = (data || []).filter(item => item.name && !item.name.startsWith(".") && pakmartImageExts.test(item.name) && item.id);
+          files.push(...page.map(item => ({ path: "products/" + item.name, name: item.name, metadata: item.metadata || {} })));
+          if (!data || data.length < pageSize) break;
         }
         return files;
       }
@@ -4586,11 +4589,11 @@ create policy "Public can place orders" on orders for insert to anon with check 
         let w = bitmap.width, h = bitmap.height;
         const max = 1400;
         if (Math.max(w,h) > max) { const scale=max/Math.max(w,h); w=Math.round(w*scale); h=Math.round(h*scale); }
-        const canvas=document.createElement("canvas"), ctx=canvas.getContext("2d",{alpha:false});
+        const canvas=document.createElement("canvas"), ctx=canvas.getContext("2d",{alpha:true});
         let best=null;
         for(let pass=0;pass<10;pass++){
           canvas.width=Math.max(48,w); canvas.height=Math.max(48,h);
-          ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+          ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
           for(const q of [0.86,0.76,0.66,0.56,0.46,0.36,0.28,0.20,0.14]){
             const out=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",q));
             if(out && (!best || out.size<best.size)) best=out;
@@ -4618,7 +4621,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
       });
       document.getElementById("pakmartOptimizeAllImages").addEventListener("click", async () => {
         if(!pakmartAllImageFiles.length)return;
-        if(!confirm("This will replace every image in the product image bucket. Existing image paths will be kept, but files may be converted to WebP. Continue?"))return;
+        if(!confirm("This will optimize every supported image in the products/ folder in place. Existing URLs will be kept. Animated GIFs are skipped. Continue?"))return;
         const btn=document.getElementById("pakmartOptimizeAllImages"),status=document.getElementById("pakmartImageOptimizerStatus"),log=document.getElementById("pakmartImageOptimizerLog");
         let done=0,before=0,after=0,failed=0;
         btn.disabled=true;
@@ -4629,14 +4632,9 @@ create policy "Public can place orders" on orders for insert to anon with check 
             before+=data.size;
             const optimized=await pakmartOptimizeBlob(data);
             if(!optimized)throw new Error("Image encoder failed");
-            const ext=file.path.split(".").pop().toLowerCase();
-            const outputPath=file.path.replace(/\\.[^.]+$/, ".webp");
-            const {error:uploadError}=await state.supabaseClient.storage.from(pakmartImageBucket).upload(outputPath,optimized,{upsert:true,contentType:"image/webp",cacheControl:"31536000"});
+            // Keep the exact object path: product JSON and static pages already reference it.
+            const {error:uploadError}=await state.supabaseClient.storage.from(pakmartImageBucket).upload(file.path,optimized,{upsert:true,contentType:"image/webp",cacheControl:"31536000"});
             if(uploadError)throw uploadError;
-            if(outputPath!==file.path){
-              const {error:removeError}=await state.supabaseClient.storage.from(pakmartImageBucket).remove([file.path]);
-              if(removeError)throw removeError;
-            }
             after+=optimized.size;done++;
             log.insertAdjacentHTML("afterbegin",'<p class="text-emerald-700">✓ '+escapeHTML(file.path)+' → '+pakmartFormatKB(optimized.size)+'</p>');
           }catch(e){failed++;log.insertAdjacentHTML("afterbegin",'<p class="text-red-600">✕ '+escapeHTML(file.path)+': '+escapeHTML(e.message)+'</p>');}
@@ -4646,7 +4644,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
           document.getElementById("pakmartImageOptimizerProgress").style.width=Math.round((done+failed)/pakmartAllImageFiles.length*100)+"%";
           status.textContent="Processed "+(done+failed)+" / "+pakmartAllImageFiles.length+" images. "+failed+" failed.";
         }
-        status.textContent="Finished. "+done+" optimized; "+failed+" failed. Check products whose original image URLs used non-WebP extensions.";
+        status.textContent="Finished. "+done+" optimized; "+failed+" failed. Existing product image URLs were preserved.";
         btn.disabled=false;
       });
 
