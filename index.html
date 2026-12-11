@@ -1263,6 +1263,11 @@
                     <input id="admProdImgFile" type="file" accept="image/*" multiple class="hidden" />
                   </label>
                   <p id="admProdImgStatus" class="text-[10px] text-slate-500 mt-1">1 default image selected</p>
+                  <div class="mt-2 flex flex-wrap items-center gap-2">
+                    <button type="button" id="admOptimizeImages" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">Optimize selected images</button>
+                    <span class="text-[10px] text-slate-500">WebP · target 3–5 KB where practical</span>
+                  </div>
+                  <p id="admOptimizeStatus" class="text-[10px] text-slate-500 mt-1">Keeps reducing file size while prioritizing image clarity. Very detailed images may remain above 5 KB.</p>
                   <div id="admProdImgThumbs" class="flex flex-wrap gap-2 mt-2"></div>
                 </div>
                 <div class="sm:col-span-6">
@@ -4613,6 +4618,79 @@ create policy "Public can place orders" on orders for insert to anon with check 
         status.textContent = admSelectedImgs.length + " image" + (admSelectedImgs.length === 1 ? "" : "s") + " selected";
         thumbs.innerHTML = admSelectedImgs.map((src, i) => `<div draggable="true" data-product-image-drag="${i}" title="Drag to rearrange" class="relative w-20 min-h-24 flex flex-col items-center gap-1 p-1 rounded-lg border border-dashed border-slate-300 bg-white cursor-grab active:cursor-grabbing select-none"><div class="relative"><img draggable="false" src="${src}" alt="Product image ${i+1}" class="w-14 h-14 object-cover rounded-lg border ${i===0?'border-emerald-500 ring-2 ring-emerald-100':'border-slate-200'}"><span class="absolute -top-1 -left-1 rounded-full bg-slate-800 text-white w-4 h-4 text-[10px] flex items-center justify-center">⠿</span></div><span class="text-[9px] font-bold ${i===0?'text-emerald-700':'text-slate-500'}">${i===0?'MAIN': 'PHOTO '+(i+1)}</span><div class="flex gap-1"><button type="button" data-crop-product-image="${i}" aria-label="Crop image ${i+1}" class="px-2 h-6 rounded bg-indigo-600 text-white text-[10px] font-bold">Crop</button><button type="button" data-remove-product-image="${i}" aria-label="Remove image ${i+1}" class="w-6 h-6 rounded bg-red-600 text-white text-xs font-bold">×</button></div></div>`).join("");
       }
+      async function optimizeAdminImageDataUrl(dataUrl, maxBytes = 5 * 1024) {
+        if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) {
+          throw new Error("Select uploaded image files first. Remote image URLs cannot be optimized here.");
+        }
+        const img = new Image();
+        img.src = dataUrl;
+        await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; });
+        let width = img.naturalWidth, height = img.naturalHeight;
+        const maxDimension = 1200;
+        if (Math.max(width, height) > maxDimension) {
+          const scale = maxDimension / Math.max(width, height);
+          width = Math.round(width * scale); height = Math.round(height * scale);
+        }
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d", { alpha: false });
+        let best = null;
+        for (let sizePass = 0; sizePass < 8; sizePass++) {
+          canvas.width = Math.max(64, Math.round(width));
+          canvas.height = Math.max(64, Math.round(height));
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          for (const quality of [0.82, 0.72, 0.62, 0.52, 0.42, 0.32, 0.24, 0.18]) {
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", quality));
+            if (!blob) continue;
+            if (!best || blob.size < best.blob.size) best = { blob, width: canvas.width, height: canvas.height };
+            if (blob.size <= maxBytes) {
+              const optimized = await new Promise(resolve => {
+                const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob);
+              });
+              return { dataUrl: optimized, bytes: blob.size, width: canvas.width, height: canvas.height, reachedTarget: true };
+            }
+          }
+          width *= 0.82; height *= 0.82;
+        }
+        if (!best) throw new Error("Browser could not encode this image as WebP.");
+        const optimized = await new Promise(resolve => {
+          const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(best.blob);
+        });
+        return { dataUrl: optimized, bytes: best.blob.size, width: best.width, height: best.height, reachedTarget: best.blob.size <= maxBytes };
+      }
+
+      document.getElementById("admOptimizeImages").addEventListener("click", async () => {
+        const button = document.getElementById("admOptimizeImages");
+        const status = document.getElementById("admOptimizeStatus");
+        const originals = [...admSelectedImgs];
+        if (!originals.length) { showToast("Select product images first.", "error"); return; }
+        button.disabled = true; button.textContent = "Optimizing…";
+        let totalBefore = 0, totalAfter = 0, misses = 0;
+        try {
+          const optimized = [];
+          for (let i = 0; i < originals.length; i++) {
+            const result = await optimizeAdminImageDataUrl(originals[i]);
+            optimized.push(result.dataUrl);
+            totalAfter += result.bytes;
+            if (!result.reachedTarget) misses++;
+            status.textContent = `Optimized ${i + 1}/${originals.length} images… ${(result.bytes / 1024).toFixed(1)} KB`;
+          }
+          admSelectedImgs = optimized;
+          admImagesChanged = true;
+          document.getElementById("admProdImgUrl").value = "";
+          renderAdminProductImageSelection();
+          status.textContent = `Done: ${(totalAfter / 1024).toFixed(1)} KB total across ${optimized.length} images.${misses ? " Some detailed images could not reach 5 KB without excessive quality loss." : " All images reached 5 KB or less."}`;
+          showToast("Image optimization complete. Save the product to keep changes.");
+        } catch (err) {
+          console.error("Image optimization failed", err);
+          status.textContent = err.message || "Optimization failed.";
+          showToast(status.textContent, "error");
+        } finally {
+          button.disabled = false; button.textContent = "Optimize selected images";
+        }
+      });
+
       const adminImageThumbs = document.getElementById("admProdImgThumbs");
       let admDraggingImageIndex = null;
       adminImageThumbs.addEventListener("dragstart", e => {
