@@ -3895,7 +3895,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
       });
 
 
-    // Admin Dashboard Logic (Leader Mode, Password: helicoppter)
+    // Admin Dashboard Logic (Leader Mode; Supabase Auth required)
     async function loadSharedOrders() {
       if (!state.supabaseClient) return false;
       const { data, error } = await state.supabaseClient.from("orders").select("*").order("created_at", { ascending: false }).limit(500);
