@@ -57,8 +57,7 @@
     })();
   </script>
   <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css" />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -2342,7 +2341,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
           const unitPrice = getUnitPrice(p, item.qty, Boolean(item.isBundle), 10);
           return `
             <div class="flex gap-3 p-3 rounded-xl border border-slate-200 bg-white">
-              <img src="${p.img}" alt="${p.name}" class="w-16 h-16 rounded-lg object-cover shrink-0 bg-slate-100" />
+              <img loading="lazy" decoding="async" width="64" height="64" src="${p.img}" alt="${p.name}" class="w-16 h-16 rounded-lg object-cover shrink-0 bg-slate-100" />
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-bold text-slate-900 truncate">${p.name}</p>
                 <p class="text-[11px] text-slate-500">${p.category}</p>
@@ -2395,7 +2394,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
           if (!p) return "";
           return `
             <div class="flex items-center gap-3 p-3 rounded-xl border border-slate-200">
-              <img src="${p.img}" alt="${p.name}" class="w-14 h-14 rounded-lg object-cover shrink-0" />
+              <img loading="lazy" decoding="async" width="56" height="56" src="${p.img}" alt="${p.name}" class="w-14 h-14 rounded-lg object-cover shrink-0" />
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-bold text-slate-900 truncate">${p.name}</p>
                 <p class="text-xs font-extrabold text-emerald-700 mt-0.5">${fmtPKR(p.price)}</p>
@@ -2582,7 +2581,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
                 <span class="text-[11px] font-bold text-emerald-700">${items.length} Items</span>
               </div>
               <div class="flex items-center gap-2.5">
-                <img src="${leadImg}" alt="${c.title}" class="w-12 h-12 rounded-xl object-cover shrink-0 border border-amber-200" />
+                <img loading="lazy" decoding="async" width="48" height="48" src="${leadImg}" alt="${c.title}" class="w-12 h-12 rounded-xl object-cover shrink-0 border border-amber-200" />
                 <div class="min-w-0">
                   <h3 class="text-xs font-extrabold text-slate-900 line-clamp-1">${c.title}</h3>
                   <p class="text-[11px] text-slate-500 line-clamp-1">${c.subtitle}</p>
@@ -2818,7 +2817,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
       const related = sameCat.concat(others).slice(0, 4);
       document.getElementById("pdpRelatedGrid").innerHTML = related.map(r => `
         <button type="button" data-view-id="${r.id}" class="text-left rounded-2xl border border-slate-200 bg-white overflow-hidden hover:shadow-md transition flex flex-col">
-          <img src="${r.img}" alt="${r.name}" class="w-full aspect-[4/3] object-cover bg-slate-100" />
+          <img loading="lazy" decoding="async" width="320" height="240" src="${r.img}" alt="${r.name}" class="w-full aspect-[4/3] object-cover bg-slate-100" />
           <div class="p-3">
             <p class="text-[11px] font-semibold text-emerald-600 truncate">${r.category}</p>
             <p class="text-xs font-bold text-slate-900 line-clamp-2 mt-0.5">${r.name}</p>
@@ -4018,7 +4017,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
           <tr class="hover:bg-slate-50">
             <td class="p-2.5">
               <div class="flex items-center gap-2 min-w-[160px] max-w-[220px]">
-                <img loading="lazy" src="${p.img}" alt="${p.name}" class="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200 bg-slate-100" />
+                <img loading="lazy" decoding="async" width="36" height="36" src="${p.img}" alt="${p.name}" class="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200 bg-slate-100" />
                 <span class="font-semibold text-slate-900 line-clamp-2 text-[11px]">${p.name}</span>
               </div>
             </td>
@@ -4057,7 +4056,7 @@ create policy "Public can place orders" on orders for insert to anon with check 
           <tr class="hover:bg-slate-50">
             <td class="p-3">
               <div class="flex items-center gap-2.5">
-                <img src="${p.img}" alt="${p.name}" class="w-10 h-10 rounded-lg object-cover shrink-0 bg-slate-100 border border-slate-200" />
+                <img loading="lazy" decoding="async" width="40" height="40" src="${p.img}" alt="${p.name}" class="w-10 h-10 rounded-lg object-cover shrink-0 bg-slate-100 border border-slate-200" />
                 <div>
                   <p class="font-semibold text-slate-900">${p.name}</p>
                   ${p.subcategory ? `<p class="text-[10px] text-emerald-600 font-semibold">${p.subcategory}</p>` : ""}
@@ -4665,11 +4664,31 @@ create policy "Public can place orders" on orders for insert to anon with check 
       adminImageThumbs.addEventListener("click", e => {
         const cropBtn = e.target.closest("[data-crop-product-image]");
         if (cropBtn) {
-          if (!window.Cropper) { showToast("Image crop tool is still loading. Please try again.", "error"); return; }
           adminCropTargetIndex = Number(cropBtn.dataset.cropProductImage);
-          cropImage.onload = () => {
-            if (adminCropper) adminCropper.destroy();
-            adminCropper = new Cropper(cropImage, { viewMode: 1, dragMode: "move", autoCropArea: 0.85, responsive: true, background: false, guides: true, center: true, movable: true, zoomable: true, rotatable: true, scalable: false });
+          cropImage.onload = async () => {
+            try {
+              if (!window.Cropper) {
+                if (!document.getElementById("pakmartCropperCss")) {
+                  const css = document.createElement("link");
+                  css.id = "pakmartCropperCss";
+                  css.rel = "stylesheet";
+                  css.href = "https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css";
+                  document.head.appendChild(css);
+                }
+                await new Promise((resolve, reject) => {
+                  const script = document.createElement("script");
+                  script.src = "https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js";
+                  script.onload = resolve;
+                  script.onerror = reject;
+                  document.head.appendChild(script);
+                });
+              }
+              if (adminCropper) adminCropper.destroy();
+              adminCropper = new Cropper(cropImage, { viewMode: 1, dragMode: "move", autoCropArea: 0.85, responsive: true, background: false, guides: true, center: true, movable: true, zoomable: true, rotatable: true, scalable: false });
+            } catch (err) {
+              console.error("Cropper failed to load", err);
+              showToast("Could not load image crop tool. Please try again.", "error");
+            }
           };
           cropImage.onerror = () => showToast("Could not open this image for cropping. Try uploading the image file instead.", "error");
           cropImage.src = admSelectedImgs[adminCropTargetIndex];
