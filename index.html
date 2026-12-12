@@ -38,16 +38,18 @@
   }
   </script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" /></noscript>
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    /* Improve contrast for muted text on white and light-slate surfaces. */
+    .text-slate-400 { color: #64748b !important; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     @keyframes fadeSlideUp {
@@ -168,6 +170,7 @@
   
     html, body { overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
     @media (max-width: 767px) {
+      button[aria-label] { min-width: 44px; min-height: 44px; }
       input, select, textarea { font-size: 16px !important; }
       body { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
       /* Keep mobile rendering responsive by removing decorative motion and 3D transforms. */
@@ -5739,6 +5742,14 @@ create policy "Public can place orders" on orders for insert to anon with check 
       });
 
 
+      // Give icon-only controls an accessible name for screen readers and Lighthouse.
+      document.querySelectorAll("button:not([aria-label])").forEach(button => {
+        if (button.textContent.trim()) return;
+        const iconName = button.querySelector("[data-lucide]")?.getAttribute("data-lucide");
+        const fallback = button.getAttribute("title") || button.id.replace(/([A-Z])/g, " $1").replace(/Btn$/, "").trim();
+        const label = fallback || (iconName ? iconName.replace(/-/g, " ") : "");
+        if (label) button.setAttribute("aria-label", label.charAt(0).toUpperCase() + label.slice(1));
+      });
       if (window.lucide) lucide.createIcons();
     });
   </script>
