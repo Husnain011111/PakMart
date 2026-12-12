@@ -1273,10 +1273,10 @@
                     <span id="admImageSelectionCount" class="text-[10px] text-slate-500">All images selected</span>
                   </div>
                   <div class="mt-2 flex flex-wrap items-center gap-2">
-                    <button type="button" id="admOptimizeImages" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">Optimize selected images</button>
-                    <span class="text-[10px] text-slate-500">WebP · target 3–5 KB where practical</span>
+                    <button type="button" id="admOptimizeImages" disabled class="px-3 py-2 rounded-lg bg-slate-300 text-slate-600 text-[11px] font-bold cursor-not-allowed">Image compression paused</button>
+                    <span class="text-[10px] text-slate-500">Original product photos are kept at full quality.</span>
                   </div>
-                  <p id="admOptimizeStatus" class="text-[10px] text-slate-500 mt-1">Keeps reducing file size while prioritizing image clarity. Very detailed images may remain above 5 KB.</p>
+                  <p id="admOptimizeStatus" class="text-[10px] text-amber-700 mt-1">Compression is paused to protect product-photo detail. Upload original images; do not force a 3–5 KB limit.</p>
                   <div id="admProdImgThumbs" class="flex flex-wrap gap-2 mt-2"></div>
                 </div>
                 <div class="sm:col-span-6">
@@ -1503,12 +1503,12 @@ create policy "Public can place orders" on orders for insert to anon with check 
           <div id="adminTabImageoptimizer" class="hidden space-y-5">
             <div class="p-5 rounded-2xl border border-indigo-200 bg-indigo-50/50 space-y-3">
               <h3 class="text-base font-extrabold text-slate-900">Website-wide Image Optimizer</h3>
-              <p class="text-xs text-slate-600">Scans every folder in the PakMart image-storage bucket, including images not currently shown in the product list. Static files embedded in this HTML and images hosted outside this bucket are not included. Optimizes files in place so product image URLs remain unchanged. Animated GIFs are skipped.</p>
+              <p class="text-xs text-slate-600">Image compression is temporarily paused because the previous 3–5 KB target reduced product-photo clarity. This area is read-only while original-quality images are recovered. No files will be overwritten.</p>
               <div class="flex flex-wrap gap-2">
                 <button id="pakmartScanAllImages" type="button" class="px-4 py-2 rounded-xl bg-white border border-indigo-200 text-indigo-800 text-xs font-bold">Scan all website images</button>
-                <button id="pakmartOptimizeAllImages" type="button" disabled class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold disabled:opacity-40">Optimize every image</button>
+                <button id="pakmartOptimizeAllImages" type="button" disabled class="px-4 py-2 rounded-xl bg-slate-300 text-slate-600 text-xs font-bold cursor-not-allowed">Bulk optimization paused</button>
               </div>
-              <p class="text-[11px] text-slate-600">Target: 3–5 KB per image where practical. Detailed photos may need more than 5 KB to avoid visible quality loss. Originals are replaced only when you run the optimizer.</p>
+              <p class="text-[11px] text-amber-700">Do not compress detailed product photos to a fixed KB target. Keep originals; use lazy loading and correctly sized display thumbnails for speed instead.</p>
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div class="p-3 rounded-xl bg-white border border-slate-200"><p class="text-[10px] text-slate-500">Images found</p><p id="pakmartImageTotal" class="text-xl font-extrabold">—</p></div>
                 <div class="p-3 rounded-xl bg-white border border-slate-200"><p class="text-[10px] text-slate-500">Optimized</p><p id="pakmartImageDone" class="text-xl font-extrabold">0</p></div>
