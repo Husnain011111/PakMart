@@ -170,13 +170,19 @@
   
     html, body { overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
     @media (max-width: 767px) {
-      button[aria-label] { min-width: 44px; min-height: 44px; }
+      /* Keep every tappable control comfortably large on touch screens. */
+      button, [role="button"] { min-height: 44px; }
+      button[aria-label] { min-width: 44px; }
       input, select, textarea { font-size: 16px !important; }
       body { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
       /* Keep mobile rendering responsive by removing decorative motion and 3D transforms. */
       .hero-float-a, .hero-float-b, .hero-ambient-orb { animation: none !important; }
       .hero-3d-card, .deal-3d-card, .card-3d, .cat-3d { transition: none !important; transform: none !important; }
       .card-3d:hover, .cat-3d:hover { box-shadow: none !important; }
+    }
+    /* The decorative 3D float effects add continuous work without helping shopping tasks. */
+    @media (min-width: 768px) {
+      .hero-float-a, .hero-float-b, .hero-ambient-orb { animation: none !important; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
@@ -1286,7 +1292,7 @@
                   <div><h3 class="font-extrabold text-slate-900">Crop Product Image</h3><p class="text-xs text-slate-500">Drag to reposition, resize the crop area, and scroll to zoom.</p></div>
                   <button type="button" id="adminCropClose" class="w-9 h-9 rounded-full bg-slate-100 text-slate-700 text-xl">×</button>
                 </div>
-                <div class="bg-slate-100 p-2 sm:p-4" style="height:min(62vh,520px)"><img id="adminCropImage" alt="Image to crop" class="block max-w-full" style="max-height:100%;"></div>
+                <div class="bg-slate-100 p-2 sm:p-4" style="height:min(62vh,520px)"><img id="adminCropImage" alt="Image to crop" width="800" height="800" class="block max-w-full" style="max-height:100%;"></div>
                 <div class="flex flex-wrap justify-end gap-2 p-4 border-t border-slate-200">
                   <button type="button" id="adminCropReset" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">Reset</button>
                   <button type="button" id="adminCropCancel" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-semibold">Cancel</button>
