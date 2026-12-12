@@ -1,0 +1,68 @@
+name: Build Tailwind CSS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/*.html'
+      - '**/*.js'
+      - '.github/workflows/build-tailwind.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tailwind-css-main
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Create Tailwind build input
+        run: |
+          cat > tailwind.input.css <<'CSS'
+          @tailwind base;
+          @tailwind components;
+          @tailwind utilities;
+          CSS
+          cat > tailwind.config.cjs <<'JS'
+          module.exports = {
+            content: ['./**/*.html', './**/*.js'],
+            theme: { extend: {} },
+            plugins: [],
+            safelist: [
+              'hidden', 'block', 'flex', 'grid', 'inline-flex',
+              'bg-emerald-600', 'bg-rose-600', 'bg-slate-900',
+              'text-white', 'text-slate-900', 'text-emerald-700',
+              'border-emerald-500', 'border-rose-300'
+            ]
+          };
+          JS
+
+      - name: Compile and minify Tailwind
+        run: npx --yes tailwindcss@3.4.17 -c ./tailwind.config.cjs -i ./tailwind.input.css -o ./tailwind.generated.css --minify
+
+      - name: Commit generated CSS
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tailwind.generated.css
+          if git diff --cached --quiet; then
+            echo "Generated CSS is already up to date."
+          else
+            git commit -m "Build compiled Tailwind CSS"
+            git push origin main
+          fi
