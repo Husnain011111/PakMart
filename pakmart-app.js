@@ -2862,100 +2862,19 @@
         });
       });
 
-      // Global image optimizer: recursively scan every image object in the product bucket.
+      // Global image optimizer is intentionally paused. The former 3–5 KB
+      // target visibly degraded detailed product photos; never overwrite originals.
       const pakmartImageBucket = "pakmart-product-images";
       let pakmartAllImageFiles = [];
-      const pakmartImageExts = /\.(jpe?g|png|webp|bmp|avif)$/i;
-      async function pakmartListAllImages() {
-        const files = [];
-        const pageSize = 1000;
-        async function walkFolder(prefix) {
-          for (let offset = 0; ; offset += pageSize) {
-            const { data, error } = await state.supabaseClient.storage.from(pakmartImageBucket).list(prefix, {
-              limit: pageSize, offset, sortBy: { column: "name", order: "asc" }
-            });
-            if (error) throw error;
-            for (const item of (data || [])) {
-              if (!item.name || item.name.startsWith(".")) continue;
-              const path = prefix ? prefix + "/" + item.name : item.name;
-              // Supabase Storage folder entries have a null id; actual objects have an id.
-              if (item.id === null) {
-                await walkFolder(path);
-              } else if (item.id !== undefined && pakmartImageExts.test(item.name)) {
-                files.push({ path, name: item.name, metadata: item.metadata || {} });
-              }
-            }
-            if (!data || data.length < pageSize) break;
-          }
-        }
-        await walkFolder("");
-        return files;
-      }
-      function pakmartFormatKB(n) { return (n / 1024).toFixed(1) + " KB"; }
-      async function pakmartOptimizeBlob(blob, target = 5 * 1024) {
-        // Preserve transparency and image dimensions; never shrink repeatedly just to force a tiny file.
-        if (blob.size <= target) return blob;
-        const bitmap = await createImageBitmap(blob);
-        let w = bitmap.width, h = bitmap.height;
-        const max = 1400;
-        if (Math.max(w,h) > max) { const scale=max/Math.max(w,h); w=Math.round(w*scale); h=Math.round(h*scale); }
-        const canvas=document.createElement("canvas"), ctx=canvas.getContext("2d",{alpha:true});
-        canvas.width=Math.max(1,w); canvas.height=Math.max(1,h);
-        ctx.clearRect(0,0,canvas.width,canvas.height);
-        ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-        let best=null;
-        for(const q of [0.92,0.88,0.84,0.80,0.76,0.72]){
-          const out=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",q));
-          if(out && (!best || out.size<best.size)) best=out;
-          if(out && out.size<=target) break;
-        }
-        bitmap.close();
-        // Keep the original if conversion would increase file size.
-        return best && best.size < blob.size ? best : blob;
-      }
-      document.getElementById("pakmartScanAllImages").addEventListener("click", async () => {
-        const status=document.getElementById("pakmartImageOptimizerStatus");
-        const log=document.getElementById("pakmartImageOptimizerLog");
-        const run=document.getElementById("pakmartOptimizeAllImages");
-        try{
-          if(!state.supabaseClient) throw new Error("Supabase is not connected. Sign in as admin and try again.");
-          status.textContent="Scanning all folders in product image storage…";run.disabled=true;log.innerHTML="";
-          pakmartAllImageFiles=await pakmartListAllImages();
-          document.getElementById("pakmartImageTotal").textContent=pakmartAllImageFiles.length;
-          document.getElementById("pakmartImageDone").textContent="0";
-          status.textContent=pakmartAllImageFiles.length+" images found. Review the count, then optimize all.";
-          log.textContent=pakmartAllImageFiles.map(f=>f.path).join("\\n") || "No images found.";
-          run.disabled=pakmartAllImageFiles.length===0;
-        }catch(e){status.textContent="Scan failed: "+e.message;showToast(status.textContent,"error");}
+      const pakmartImageExts = /\\.(jpe?g|png|webp|bmp|avif)$/i;
+      document.getElementById("pakmartScanAllImages").addEventListener("click", () => {
+        const status = document.getElementById("pakmartImageOptimizerStatus");
+        const run = document.getElementById("pakmartOptimizeAllImages");
+        run.disabled = true;
+        status.textContent = "Bulk compression is paused to protect image quality. No images have been changed by this scan.";
+        showToast("Bulk image compression is paused.", "info");
       });
-      document.getElementById("pakmartOptimizeAllImages").addEventListener("click", async () => {
-        if(!pakmartAllImageFiles.length)return;
-        if(!confirm("This will optimize every supported image in the products/ folder in place. Existing URLs will be kept. Animated GIFs are skipped. Continue?"))return;
-        const btn=document.getElementById("pakmartOptimizeAllImages"),status=document.getElementById("pakmartImageOptimizerStatus"),log=document.getElementById("pakmartImageOptimizerLog");
-        let done=0,before=0,after=0,failed=0;
-        btn.disabled=true;
-        for(const file of pakmartAllImageFiles){
-          try{
-            const {data,error}=await state.supabaseClient.storage.from(pakmartImageBucket).download(file.path);
-            if(error)throw error;
-            before+=data.size;
-            const optimized=await pakmartOptimizeBlob(data);
-            if(!optimized)throw new Error("Image encoder failed");
-            // Keep the exact object path: product JSON and static pages already reference it.
-            const {error:uploadError}=await state.supabaseClient.storage.from(pakmartImageBucket).upload(file.path,optimized,{upsert:true,contentType:"image/webp",cacheControl:"31536000"});
-            if(uploadError)throw uploadError;
-            after+=optimized.size;done++;
-            log.insertAdjacentHTML("afterbegin",'<p class="text-emerald-700">✓ '+escapeHTML(file.path)+' → '+pakmartFormatKB(optimized.size)+'</p>');
-          }catch(e){failed++;log.insertAdjacentHTML("afterbegin",'<p class="text-red-600">✕ '+escapeHTML(file.path)+': '+escapeHTML(e.message)+'</p>');}
-          document.getElementById("pakmartImageDone").textContent=done;
-          document.getElementById("pakmartImageBefore").textContent=pakmartFormatKB(before);
-          document.getElementById("pakmartImageAfter").textContent=pakmartFormatKB(after);
-          document.getElementById("pakmartImageOptimizerProgress").style.width=Math.round((done+failed)/pakmartAllImageFiles.length*100)+"%";
-          status.textContent="Processed "+(done+failed)+" / "+pakmartAllImageFiles.length+" images. "+failed+" failed.";
-        }
-        status.textContent="Finished. "+done+" optimized; "+failed+" failed. Existing product image URLs were preserved.";
-        btn.disabled=false;
-      });
+      document.getElementById("pakmartOptimizeAllImages").disabled = true;
 
             applyTheme(state.theme, false);
 
