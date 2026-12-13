@@ -2858,23 +2858,8 @@
           document.getElementById("adminTabDeals").classList.toggle("hidden", tab !== "deals");
           document.getElementById("adminTabTheme").classList.toggle("hidden", tab !== "theme");
           document.getElementById("adminTabSupabase")?.classList.toggle("hidden", tab !== "supabase");
-          document.getElementById("adminTabImageoptimizer")?.classList.toggle("hidden", tab !== "imageoptimizer");
         });
       });
-
-      // Global image optimizer is intentionally paused. The former 3–5 KB
-      // target visibly degraded detailed product photos; never overwrite originals.
-      const pakmartImageBucket = "pakmart-product-images";
-      let pakmartAllImageFiles = [];
-      const pakmartImageExts = /\\.(jpe?g|png|webp|bmp|avif)$/i;
-      document.getElementById("pakmartScanAllImages").addEventListener("click", () => {
-        const status = document.getElementById("pakmartImageOptimizerStatus");
-        const run = document.getElementById("pakmartOptimizeAllImages");
-        run.disabled = true;
-        status.textContent = "Bulk compression is paused to protect image quality. No images have been changed by this scan.";
-        showToast("Bulk image compression is paused.", "info");
-      });
-      document.getElementById("pakmartOptimizeAllImages").disabled = true;
 
             applyTheme(state.theme, false);
 
@@ -2978,81 +2963,6 @@
           ? [...new Set([...admSelectedImageIndexes, index])].sort((a, b) => a - b)
           : admSelectedImageIndexes.filter(i => i !== index);
         renderAdminProductImageSelection();
-      });
-
-      async function optimizeAdminImageDataUrl(dataUrl, maxBytes = 5 * 1024) {
-        if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) {
-          throw new Error("Select uploaded image files first. Remote image URLs cannot be optimized here.");
-        }
-        const img = new Image();
-        img.src = dataUrl;
-        await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; });
-        let width = img.naturalWidth, height = img.naturalHeight;
-        const maxDimension = 1200;
-        if (Math.max(width, height) > maxDimension) {
-          const scale = maxDimension / Math.max(width, height);
-          width = Math.round(width * scale); height = Math.round(height * scale);
-        }
-        const canvas = document.createElement("canvas");
-        const ctx = canvas.getContext("2d", { alpha: false });
-        let best = null;
-        for (let sizePass = 0; sizePass < 8; sizePass++) {
-          canvas.width = Math.max(64, Math.round(width));
-          canvas.height = Math.max(64, Math.round(height));
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          for (const quality of [0.82, 0.72, 0.62, 0.52, 0.42, 0.32, 0.24, 0.18]) {
-            const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", quality));
-            if (!blob) continue;
-            if (!best || blob.size < best.blob.size) best = { blob, width: canvas.width, height: canvas.height };
-            if (blob.size <= maxBytes) {
-              const optimized = await new Promise(resolve => {
-                const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob);
-              });
-              return { dataUrl: optimized, bytes: blob.size, width: canvas.width, height: canvas.height, reachedTarget: true };
-            }
-          }
-          width *= 0.82; height *= 0.82;
-        }
-        if (!best) throw new Error("Browser could not encode this image as WebP.");
-        const optimized = await new Promise(resolve => {
-          const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(best.blob);
-        });
-        return { dataUrl: optimized, bytes: best.blob.size, width: best.width, height: best.height, reachedTarget: best.blob.size <= maxBytes };
-      }
-
-      document.getElementById("admOptimizeImages").addEventListener("click", async () => {
-        const button = document.getElementById("admOptimizeImages");
-        const status = document.getElementById("admOptimizeStatus");
-        const selectedIndexes = [...admSelectedImageIndexes].sort((a, b) => a - b);
-        const originals = selectedIndexes.map(i => admSelectedImgs[i]);
-        if (!originals.length) { showToast("Select one or more images first.", "error"); return; }
-        button.disabled = true; button.textContent = "Optimizing…";
-        let totalBefore = 0, totalAfter = 0, misses = 0;
-        try {
-          const optimized = [...admSelectedImgs];
-          for (let i = 0; i < originals.length; i++) {
-            const result = await optimizeAdminImageDataUrl(originals[i]);
-            optimized[selectedIndexes[i]] = result.dataUrl;
-            totalAfter += result.bytes;
-            if (!result.reachedTarget) misses++;
-            status.textContent = `Optimized ${i + 1}/${originals.length} images… ${(result.bytes / 1024).toFixed(1)} KB`;
-          }
-          admSelectedImgs = optimized;
-          admSelectedImageIndexes = selectedIndexes;
-          admImagesChanged = true;
-          document.getElementById("admProdImgUrl").value = "";
-          renderAdminProductImageSelection();
-          status.textContent = `Done: ${(totalAfter / 1024).toFixed(1)} KB total across ${originals.length} optimized images.${misses ? " Some detailed images could not reach 5 KB without excessive quality loss." : " All selected images reached 5 KB or less."}`;
-          showToast("Image optimization complete. Save the product to keep changes.");
-        } catch (err) {
-          console.error("Image optimization failed", err);
-          status.textContent = err.message || "Optimization failed.";
-          showToast(status.textContent, "error");
-        } finally {
-          button.disabled = false; button.textContent = "Optimize selected images";
-        }
       });
 
       const adminImageThumbs = document.getElementById("admProdImgThumbs");
