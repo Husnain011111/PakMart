@@ -1168,7 +1168,6 @@
           <button type="button" data-admin-tab="history" class="admin-tab-btn shrink-0 px-3.5 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900">Activity History</button>
           <button type="button" data-admin-tab="theme" class="admin-tab-btn shrink-0 px-3.5 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900">Theme Options</button>
           <button type="button" data-admin-tab="supabase" class="admin-tab-btn shrink-0 px-3.5 py-2 text-xs font-semibold border-b-2 border-transparent text-emerald-700 hover:text-emerald-900">Supabase DB</button>
-          <button type="button" data-admin-tab="imageoptimizer" class="admin-tab-btn shrink-0 px-3.5 py-2 text-xs font-semibold border-b-2 border-transparent text-indigo-700 hover:text-indigo-900">Image Optimizer</button>
         </div>
 
         <div class="p-4 sm:p-6 overflow-y-auto flex-1 space-y-6">
@@ -1275,11 +1274,6 @@
                     <label class="inline-flex items-center gap-2 text-[11px] font-semibold text-slate-700"><input type="checkbox" id="admSelectAllImages" checked class="rounded border-slate-300"> Select all images</label>
                     <span id="admImageSelectionCount" class="text-[10px] text-slate-500">All images selected</span>
                   </div>
-                  <div class="mt-2 flex flex-wrap items-center gap-2">
-                    <button type="button" id="admOptimizeImages" disabled class="px-3 py-2 rounded-lg bg-slate-300 text-slate-600 text-[11px] font-bold cursor-not-allowed">Image compression paused</button>
-                    <span class="text-[10px] text-slate-500">Original product photos are kept at full quality.</span>
-                  </div>
-                  <p id="admOptimizeStatus" class="text-[10px] text-amber-700 mt-1">Compression is paused to protect product-photo detail. Upload original images; do not force a 3–5 KB limit.</p>
                   <div id="admProdImgThumbs" class="flex flex-wrap gap-2 mt-2"></div>
                 </div>
                 <div class="sm:col-span-6">
@@ -1499,28 +1493,6 @@ create policy "Public can place orders" on orders for insert to anon with check 
 -- Never add public SELECT access to orders: it contains customer names, phone numbers and addresses.</pre>
                 <p class="mt-2 text-slate-500">Customers can place orders but cannot read them back. To skip entering keys by hand, fill in <code>SUPABASE_CONFIG</code> near the top of the page script.</p>
               </details>
-            </div>
-          </div>
-
-          <!-- Global Website Image Optimizer -->
-          <div id="adminTabImageoptimizer" class="hidden space-y-5">
-            <div class="p-5 rounded-2xl border border-indigo-200 bg-indigo-50/50 space-y-3">
-              <h3 class="text-base font-extrabold text-slate-900">Website-wide Image Optimizer</h3>
-              <p class="text-xs text-slate-600">Image compression is temporarily paused because the previous 3–5 KB target reduced product-photo clarity. This area is read-only while original-quality images are recovered. No files will be overwritten.</p>
-              <div class="flex flex-wrap gap-2">
-                <button id="pakmartScanAllImages" type="button" class="px-4 py-2 rounded-xl bg-white border border-indigo-200 text-indigo-800 text-xs font-bold">Scan all website images</button>
-                <button id="pakmartOptimizeAllImages" type="button" disabled class="px-4 py-2 rounded-xl bg-slate-300 text-slate-600 text-xs font-bold cursor-not-allowed">Bulk optimization paused</button>
-              </div>
-              <p class="text-[11px] text-amber-700">Do not compress detailed product photos to a fixed KB target. Keep originals; use lazy loading and correctly sized display thumbnails for speed instead.</p>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <div class="p-3 rounded-xl bg-white border border-slate-200"><p class="text-[10px] text-slate-500">Images found</p><p id="pakmartImageTotal" class="text-xl font-extrabold">—</p></div>
-                <div class="p-3 rounded-xl bg-white border border-slate-200"><p class="text-[10px] text-slate-500">Optimized</p><p id="pakmartImageDone" class="text-xl font-extrabold">0</p></div>
-                <div class="p-3 rounded-xl bg-white border border-slate-200"><p class="text-[10px] text-slate-500">Original size</p><p id="pakmartImageBefore" class="text-xl font-extrabold">—</p></div>
-                <div class="p-3 rounded-xl bg-white border border-slate-200"><p class="text-[10px] text-slate-500">New size</p><p id="pakmartImageAfter" class="text-xl font-extrabold">—</p></div>
-              </div>
-              <p id="pakmartImageOptimizerStatus" class="text-xs font-semibold text-slate-700" aria-live="polite">Scan the bucket to find all website images.</p>
-              <div class="h-2 rounded-full bg-slate-200 overflow-hidden"><div id="pakmartImageOptimizerProgress" class="h-full bg-indigo-600" style="width:0%"></div></div>
-              <div id="pakmartImageOptimizerLog" class="max-h-64 overflow-y-auto bg-white border border-slate-200 rounded-xl p-3 text-[11px] space-y-1"><p class="text-slate-400">No scan performed yet.</p></div>
             </div>
           </div>
 
